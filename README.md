@@ -1,6 +1,6 @@
 # Fieldnote Spatial Lab
 
-An educational coordinate mapping prototype for a college project. The site explains a local XYZ coordinate frame and lets visitors edit a sample terrain grid, choose an origin and destination, add blocked cells, and calculate a short traversable path.
+An educational coordinate mapping prototype for a college project. The site explains a local XYZ coordinate frame and lets visitors edit a sample terrain grid, choose an origin and destination, enter destination coordinates, add blocked cells, and calculate a short traversable path.
 
 ## Version 1 scope
 
