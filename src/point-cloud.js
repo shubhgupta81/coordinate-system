@@ -1,5 +1,15 @@
 const MAX_VERTICES = 100_000;
 const MAX_ABS_COORDINATE = 10_000;
+const PROPERTY_TYPES = {
+  char: ['getInt8', 1], int8: ['getInt8', 1],
+  uchar: ['getUint8', 1], uint8: ['getUint8', 1],
+  short: ['getInt16', 2], int16: ['getInt16', 2],
+  ushort: ['getUint16', 2], uint16: ['getUint16', 2],
+  int: ['getInt32', 4], int32: ['getInt32', 4],
+  uint: ['getUint32', 4], uint32: ['getUint32', 4],
+  float: ['getFloat32', 4], float32: ['getFloat32', 4],
+  double: ['getFloat64', 8], float64: ['getFloat64', 8]
+};
 
 function validatePoint(point, lineNumber) {
   if (![point.x, point.y, point.z].every(Number.isFinite)) throw new Error(`Point ${lineNumber} does not contain three finite coordinates.`);
@@ -7,23 +17,81 @@ function validatePoint(point, lineNumber) {
   return point;
 }
 
-function readAsciiPly(text) {
-  const headerEnd = text.indexOf('end_header');
-  if (headerEnd < 0) throw new Error('The PLY header is incomplete.');
-  const header = text.slice(0, headerEnd).split(/\r?\n/);
-  if (!header.some(line => /^format\s+ascii\s+1\.0\s*$/.test(line.trim()))) throw new Error('Only ASCII PLY point clouds are supported. Export as ASCII PLY or XYZ/CSV.');
-  const countLine = header.find(line => /^element\s+vertex\s+\d+\s*$/.test(line.trim()));
-  const count = Number(countLine?.trim().split(/\s+/)[2]);
+function parsePlyHeader(headerText) {
+  const lines = headerText.split(/\r?\n/).map(line => line.trim());
+  if (lines[0] !== 'ply') throw new Error('This is not a PLY point cloud.');
+  const format = lines.find(line => line.startsWith('format '))?.split(/\s+/)[1];
+  if (!['ascii', 'binary_little_endian', 'binary_big_endian'].includes(format)) throw new Error('Unsupported PLY encoding. Use ASCII or binary PLY, or XYZ/CSV/TXT.');
+  const count = Number(lines.find(line => /^element\s+vertex\s+\d+\s*$/.test(line))?.split(/\s+/)[2]);
   if (!Number.isInteger(count) || count < 1 || count > MAX_VERTICES) throw new Error(`PLY must contain between 1 and ${MAX_VERTICES.toLocaleString()} points.`);
-  const properties = header.filter(line => /^property\s+\S+\s+\S+\s*$/.test(line.trim())).map(line => line.trim().split(/\s+/).at(-1));
-  const indices = ['x', 'y', 'z'].map(axis => properties.indexOf(axis));
-  if (indices.some(index => index < 0)) throw new Error('PLY vertices must include x, y, and z properties.');
-  const body = text.slice(headerEnd + 'end_header'.length).trim().split(/\r?\n/);
-  if (body.length < count) throw new Error('PLY point data ends before all declared vertices are present.');
-  return body.slice(0, count).map((line, index) => {
+  let inVertices = false;
+  const properties = [];
+  for (const line of lines) {
+    if (line.startsWith('element ')) inVertices = /^element\s+vertex\s+\d+\s*$/.test(line);
+    if (!inVertices || !line.startsWith('property ')) continue;
+    const parts = line.split(/\s+/);
+    if (parts[1] === 'list') throw new Error('PLY vertex list properties are not supported. Export only X/Y/Z points.');
+    const [, type, name] = parts;
+    const descriptor = PROPERTY_TYPES[type];
+    if (!descriptor) throw new Error(`Unsupported PLY coordinate type: ${type}.`);
+    properties.push({ name, type, bytes: descriptor[1] });
+  }
+  const axisIndices = ['x', 'y', 'z'].map(axis => properties.findIndex(property => property.name === axis));
+  if (axisIndices.some(index => index < 0)) throw new Error('PLY vertices must include x, y, and z properties.');
+  return { format, count, properties, axisIndices };
+}
+
+function readAsciiPly(text) {
+  const marker = text.indexOf('end_header');
+  if (marker < 0) throw new Error('The PLY header is incomplete.');
+  const header = parsePlyHeader(text.slice(0, marker));
+  if (header.format !== 'ascii') throw new Error('This PLY file uses binary data. Choose it directly from your device so the binary points can be read.');
+  const bodyStart = text.indexOf('\n', marker);
+  const body = text.slice(bodyStart < 0 ? marker + 10 : bodyStart + 1).trim().split(/\r?\n/);
+  if (body.length < header.count) throw new Error('PLY point data ends before all declared vertices are present.');
+  return body.slice(0, header.count).map((line, index) => {
     const values = line.trim().split(/\s+/).map(Number);
-    return validatePoint({ x: values[indices[0]], y: values[indices[1]], z: values[indices[2]] }, index + 1);
+    const [x, y, z] = header.axisIndices.map(axisIndex => values[axisIndex]);
+    return validatePoint({ x, y, z }, index + 1);
   });
+}
+
+function findBytes(bytes, sequence) {
+  outer: for (let index = 0; index <= bytes.length - sequence.length; index += 1) {
+    for (let offset = 0; offset < sequence.length; offset += 1) if (bytes[index + offset] !== sequence[offset]) continue outer;
+    return index;
+  }
+  return -1;
+}
+
+function readBinaryPly(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const marker = new TextEncoder().encode('end_header');
+  const markerIndex = findBytes(bytes, marker);
+  if (markerIndex < 0) throw new Error('The PLY header is incomplete.');
+  let bodyOffset = markerIndex + marker.length;
+  while (bodyOffset < bytes.length && bytes[bodyOffset] !== 10) bodyOffset += 1;
+  if (bodyOffset >= bytes.length) throw new Error('The PLY header has no point data.');
+  bodyOffset += 1;
+  const header = parsePlyHeader(new TextDecoder().decode(bytes.subarray(0, markerIndex)));
+  if (header.format === 'ascii') throw new Error('This is an ASCII PLY file; choose it as a text point cloud.');
+  const littleEndian = header.format === 'binary_little_endian';
+  const stride = header.properties.reduce((sum, property) => sum + property.bytes, 0);
+  if (stride === 0 || bodyOffset + stride * header.count > buffer.byteLength) throw new Error('The PLY file ends before all vertex data is present.');
+  const data = new DataView(buffer);
+  const points = [];
+  for (let index = 0; index < header.count; index += 1) {
+    const values = [];
+    let offset = bodyOffset + index * stride;
+    for (const property of header.properties) {
+      const [getter, bytesPerValue] = PROPERTY_TYPES[property.type];
+      values.push(data[getter](offset, littleEndian));
+      offset += bytesPerValue;
+    }
+    const [x, y, z] = header.axisIndices.map(axisIndex => values[axisIndex]);
+    points.push(validatePoint({ x, y, z }, index + 1));
+  }
+  return points;
 }
 
 function readDelimited(text) {
@@ -44,6 +112,11 @@ function readDelimited(text) {
 
 export function parsePointCloud(text, filename = 'scan.xyz') {
   if (typeof text !== 'string' || !text.trim()) throw new Error('This scan file is empty.');
-  const isPly = filename.toLowerCase().endsWith('.ply') || text.trimStart().startsWith('ply');
-  return isPly ? readAsciiPly(text) : readDelimited(text);
+  return filename.toLowerCase().endsWith('.ply') || text.trimStart().startsWith('ply') ? readAsciiPly(text) : readDelimited(text);
+}
+
+export function parsePointCloudBuffer(buffer, filename = 'scan.ply') {
+  if (!(buffer instanceof ArrayBuffer) || buffer.byteLength === 0) throw new Error('This scan file is empty.');
+  if (!filename.toLowerCase().endsWith('.ply')) throw new Error('Binary point-cloud import currently supports PLY files.');
+  return readBinaryPly(buffer);
 }

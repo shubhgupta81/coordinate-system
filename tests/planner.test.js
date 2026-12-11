@@ -37,6 +37,14 @@ test('unknown cells are not treated as free space', () => {
   assert.equal(findShortestPath(scan, { x: 0, y: 1 }, { x: 2, y: 1 }), null);
 });
 
+test('can route through observed cells without per-cell confirmation while keeping unknown cells closed', () => {
+  const scan = makeScan(3, 1, () => ({ walkable: false }));
+  const allowed = findShortestPath(scan, { x: 0, y: 0 }, { x: 2, y: 0 }, { allowUnconfirmed: true });
+  assert.ok(allowed);
+  scan.cells[1].observed = false;
+  assert.equal(findShortestPath(scan, { x: 0, y: 0 }, { x: 2, y: 0 }, { allowUnconfirmed: true }), null);
+});
+
 test('enforces a maximum slope and rejects an unwalkable destination', () => {
   const steep = makeScan(2, 2, (x, y) => x === 1 ? { z: 4 } : {});
   assert.equal(findShortestPath(steep, { x: 0, y: 0 }, { x: 1, y: 0 }), null);

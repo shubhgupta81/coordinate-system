@@ -51,9 +51,9 @@ export function cellForRelativeCoordinate(rawScan, originCell, point) {
   return Math.abs(measuredZ - point.z) <= verticalTolerance ? target : null;
 }
 
-function routeNode(cellsByKey, x, y) {
+function routeNode(cellsByKey, x, y, allowUnconfirmed = false) {
   const cell = cellsByKey.get(keyOf(x, y));
-  return cell?.observed && cell.walkable && !cell.blocked ? cell : null;
+  return cell?.observed && !cell.blocked && (allowUnconfirmed || cell.walkable) ? cell : null;
 }
 
 function edgeCost(scan, a, b) {
@@ -112,10 +112,12 @@ export function findShortestPath(rawScan, start, goal, options = {}) {
   const scan = validateScan(rawScan);
   const cellsByKey = new Map(scan.cells.map(cell => [keyOf(cell.x, cell.y), cell]));
   const maxSlopeDeg = options.maxSlopeDeg ?? DEFAULT_MAX_SLOPE_DEG;
+  const allowUnconfirmed = options.allowUnconfirmed === true;
+  const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
   if (!Number.isFinite(maxSlopeDeg) || maxSlopeDeg <= 0 || maxSlopeDeg > 90) throw new Error('Maximum slope must be greater than 0° and no more than 90°.');
   if (!start || !goal || ![start.x, start.y, goal.x, goal.y].every(Number.isInteger)) throw new Error('Start and destination must be integer map cells.');
-  const startNode = routeNode(cellsByKey, start.x, start.y);
-  const goalNode = routeNode(cellsByKey, goal.x, goal.y);
+  const startNode = routeNode(cellsByKey, start.x, start.y, allowUnconfirmed);
+  const goalNode = routeNode(cellsByKey, goal.x, goal.y, allowUnconfirmed);
   if (!startNode) throw new Error('Start point is not an observed, walkable cell.');
   if (!goalNode) throw new Error('Destination is unknown, blocked, or not marked walkable.');
 
@@ -147,13 +149,14 @@ export function findShortestPath(rawScan, start, goal, options = {}) {
       };
     }
     closed.add(currentKey);
+    if (closed.size % 256 === 0) onProgress({ visited: closed.size, total: scan.cells.length, frontier: open.size });
     for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
       if (dx === 0 && dy === 0) continue;
       const x = current.x + dx;
       const y = current.y + dy;
-      const next = routeNode(cellsByKey, x, y);
+      const next = routeNode(cellsByKey, x, y, allowUnconfirmed);
       if (!next || closed.has(keyOf(x, y)) || !gradeAllowed(scan, current, next, maxSlopeDeg)) continue;
-      if (dx !== 0 && dy !== 0 && (!routeNode(cellsByKey, current.x + dx, current.y) || !routeNode(cellsByKey, current.x, current.y + dy))) continue;
+      if (dx !== 0 && dy !== 0 && (!routeNode(cellsByKey, current.x + dx, current.y, allowUnconfirmed) || !routeNode(cellsByKey, current.x, current.y + dy, allowUnconfirmed))) continue;
       const nextKey = keyOf(x, y);
       const candidate = gScore.get(currentKey) + edgeCost(scan, current, next);
       if (candidate >= (gScore.get(nextKey) ?? Infinity)) continue;

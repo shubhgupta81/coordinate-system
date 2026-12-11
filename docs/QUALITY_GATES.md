@@ -14,8 +14,9 @@ These rules apply before changes are published to GitHub Pages.
 
 ## Coordinates and routing rules
 
-- Use meters and a local right-handed frame: X right, Y forward, Z up. The selected origin is `(0, 0, 0)`.
-- Keep unknown cells blocked. A route may only use observed, user-confirmed walkable cells.
+- Use meters and a local frame: X sideways, Y forward, Z up. For a new scan, the first captured location is `(0, 0, 0)`; imported maps retain their own coordinates.
+- After mapping, ask for exactly two locations: where the user is now and the destination. Show limits before routing and explain when a value is outside them.
+- Keep unknown and blocked cells out of the route. Search connected observed cells without asking the user to mark each point one by one; label the result as a preview, not as safe or confirmed walkable terrain.
 - A blocked, unknown, or over-slope cell is never a route node.
 - Prevent diagonal corner cutting between blocked cells.
 - Report total route distance, vertical change, waypoint count, and target coordinates.
@@ -27,7 +28,7 @@ These rules apply before changes are published to GitHub Pages.
 
 - Run `npm test` and `node --check` on every JavaScript entry point.
 - Validate scan-file schema and reject malformed, non-finite, or unsupported data.
-- Validate point-cloud imports and clearly reject unsupported binary PLY or oversized files.
+- Validate point-cloud imports and clearly reject unsupported encodings, malformed data, and oversized files.
 - Check that camera streams stop on close/page exit and that the depth scan retains visible save controls while active.
 - Make one atomic commit only after the complete local change passes its checks.
 - A physical sensor claim requires a run on the named device and browser. Unit tests do not count as a hardware test.

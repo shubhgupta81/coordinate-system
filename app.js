@@ -1,15 +1,15 @@
 import { cellForRelativeCoordinate, coordinateForCell, findShortestPath, validateScan } from './src/planner.js';
 import { detectDepthSupport, scanPointsToGrid, startDepthScan as beginDepthScan } from './src/scanner.js';
 import { captureLumaSignature, createCameraTraceScan, frameDifference, nextCheckpoint } from './src/phone-scan.js';
-import { parsePointCloud } from './src/point-cloud.js';
+import { parsePointCloud, parsePointCloudBuffer } from './src/point-cloud.js';
 
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
 const state = {
-  scan: null, origin: null, target: null, route: null, mode: 'walkable', activeScan: null,
+  scan: null, origin: null, target: null, route: null, activeScan: null, routeWorker: null, routing: false,
   cameraStream: null, cameraMode: null, depthSupport: false, phonePoints: [], phoneFrameChanges: [],
   lastFrameSignature: null, selectedHeading: 0, routeProgress: 0, animationFrame: null, animationStart: 0,
-  saveContext: null, saveOpener: null, depthFinishing: false
+  saveContext: null, saveOpener: null, depthFinishing: false, routeRequestId: 0
 };
 const elements = {
   scanFile: $('#scanFile'), depthScan: $('#depthScan'), depthStatus: $('#depthStatus'), phoneScan: $('#phoneScan'),
@@ -20,18 +20,13 @@ const elements = {
   saveConfirm: $('#saveConfirm'), saveHeading: $('#saveHeading'), saveMessage: $('#saveMessage'), saveContinue: $('#saveContinue'), saveFinish: $('#saveFinish'), saveCancel: $('#saveCancel'),
   depthHud: $('#depthHud'), depthProgress: $('#depthProgress'), xrOverlay: $('#xrOverlay'), xrStatus: $('#xrStatus'),
   mapSection: $('#mapSection'), mapTitle: $('#mapTitle'), mapMeta: $('#mapMeta'), mapStage: $('#mapStage'), mapSvg: $('#mapSvg'), mapEmpty: $('#mapEmpty'), saveMap: $('#saveMap'),
-  xRange: $('#xRange'), yRange: $('#yRange'), zRange: $('#zRange'), limitsNote: $('#limitsNote'), toolHint: $('#toolHint'),
-  originReadout: $('#originReadout'), targetReadout: $('#targetReadout'), targetX: $('#targetX'), targetY: $('#targetY'), targetZ: $('#targetZ'),
-  destinationForm: $('#destinationForm'), zHelp: $('#zHelp'), routeButton: $('#routeButton'), routeOutput: $('#routeOutput'),
+  xRange: $('#xRange'), yRange: $('#yRange'), zRange: $('#zRange'), limitsNote: $('#limitsNote'),
+  startX: $('#startX'), startY: $('#startY'), startZ: $('#startZ'), targetX: $('#targetX'), targetY: $('#targetY'), targetZ: $('#targetZ'),
+  startForm: $('#startForm'), destinationForm: $('#destinationForm'), startHelp: $('#startHelp'), zHelp: $('#zHelp'), routeButton: $('#routeButton'), routeOutput: $('#routeOutput'),
+  routeProcessing: $('#routeProcessing'), processingStatus: $('#processingStatus'), processingProgress: $('#processingProgress'), processingCount: $('#processingCount'),
   distanceValue: $('#distanceValue'), heightValue: $('#heightValue'), routePreview: $('#routePreview'), previewReadout: $('#previewReadout'),
   playRoute: $('#playRoute'), restartRoute: $('#restartRoute'), routeProgress: $('#routeProgress')
 };
-const toolHints = {
-  origin: 'Tap the cell where you want your route to begin. It becomes (0, 0, 0).',
-  walkable: 'Tap only places you have checked and know can be walked.',
-  blocked: 'Tap a mapped place that should be excluded from routes.'
-};
-
 function svgElement(name, attributes = {}) {
   const node = document.createElementNS(NS, name);
   Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
@@ -45,6 +40,20 @@ function cellAt(x, y) {
 }
 function absoluteCoordinate(cell) { return cell && state.scan ? coordinateForCell(state.scan, cell) : null; }
 
+function scanAnchor() {
+  const point = state.scan?.metadata?.startCell;
+  return point ? cellAt(point.x, point.y) : null;
+}
+
+function mapCoordinate(cell) {
+  const point = absoluteCoordinate(cell);
+  if (!point) return null;
+  const anchor = scanAnchor();
+  if (!anchor) return point;
+  const base = absoluteCoordinate(anchor);
+  return { x: round2(point.x - base.x), y: round2(point.y - base.y), z: round2(point.z - base.z) };
+}
+
 function relativeCoordinate(cell) {
   if (!cell || !state.scan || !state.origin) return null;
   const point = absoluteCoordinate(cell), origin = absoluteCoordinate(state.origin);
@@ -53,7 +62,7 @@ function relativeCoordinate(cell) {
 
 function round2(value) { return Math.round(value * 100) / 100; }
 function formatCoordinate(cell) {
-  const point = relativeCoordinate(cell);
+  const point = mapCoordinate(cell);
   return point ? `(${point.x.toFixed(1)}, ${point.y.toFixed(1)}, ${point.z.toFixed(1)}) m` : '—';
 }
 
@@ -75,6 +84,7 @@ function stopPlayback() {
 function clearRoute() {
   state.route = null;
   state.routeProgress = 0;
+  elements.routeProcessing.hidden = true;
   elements.routePreview.hidden = true;
   elements.playRoute.disabled = true;
   elements.restartRoute.disabled = true;
@@ -84,20 +94,9 @@ function clearRoute() {
   stopPlayback();
 }
 
-function setMode(mode) {
-  state.mode = mode;
-  document.querySelectorAll('.tool-button').forEach(button => {
-    const active = button.dataset.mode === mode;
-    button.classList.toggle('active', active);
-    button.setAttribute('aria-pressed', String(active));
-    button.disabled = !state.scan;
-  });
-  elements.toolHint.textContent = toolHints[mode];
-}
-
 function computeBounds() {
   if (!state.scan?.cells.length) return null;
-  const points = state.scan.cells.map(cell => state.origin ? relativeCoordinate(cell) : absoluteCoordinate(cell));
+  const points = state.scan.cells.map(mapCoordinate);
   const axis = name => {
     const values = points.map(point => point[name]);
     return { min: Math.min(...values), max: Math.max(...values) };
@@ -113,10 +112,12 @@ function updateBounds() {
   elements.yRange.textContent = format(bounds.y);
   if (state.scan.metadata?.elevationAvailable === false) {
     elements.zRange.textContent = 'Not measured';
-    elements.limitsNote.textContent = 'Camera-trail mode is 2D. Height is not measured.';
+    elements.limitsNote.textContent = 'This camera trail is 2D. Height is not measured.';
   } else {
     elements.zRange.textContent = format(bounds.z);
-    elements.limitsNote.textContent = state.origin ? 'These limits are measured from your selected start.' : 'Choose a start point to reset the limits around you.';
+    elements.limitsNote.textContent = scanAnchor()
+      ? 'Coordinates start at the first captured point.'
+      : 'Use the same metres and X/Y/Z frame as the scan file.';
   }
 }
 
@@ -156,7 +157,7 @@ function renderMap() {
   const zValues = state.scan.cells.map(cell => cell.z);
   const minZ = Math.min(...zValues), maxZ = Math.max(...zValues);
   elements.mapSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  elements.mapSvg.setAttribute('aria-label', `Mapped trail with ${state.scan.cells.length} cells`);
+  elements.mapSvg.setAttribute('aria-label', `Mapped area with ${state.scan.cells.length} captured cells`);
   const layer = svgElement('g');
   for (const cell of state.scan.cells) {
     const square = svgElement('rect', {
@@ -164,12 +165,7 @@ function renderMap() {
       width: Math.max(1, cellW - 2), height: Math.max(1, cellH - 2), rx: 3,
       fill: cell.blocked ? '#717783' : cell.walkable ? '#c6d4ef' : cellColor(cell.z, minZ, maxZ),
       class: `map-cell${cell.walkable ? ' cell-walkable' : ''}${cell.blocked ? ' cell-blocked' : ''}`,
-      tabindex: '0', role: 'button',
-      'aria-label': `Mapped cell ${formatCoordinate(cell)}${cell.walkable ? ', confirmed walkable' : ', not confirmed walkable'}`
-    });
-    square.addEventListener('click', () => selectCell(cell));
-    square.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectCell(cell); }
+      'aria-label': `Captured map cell ${formatCoordinate(cell)}${cell.blocked ? ', blocked' : ''}`
     });
     layer.append(square);
   }
@@ -207,94 +203,158 @@ function renderMap() {
   updateBounds();
 }
 
-function updateReadouts({ syncInputs = true } = {}) {
-  elements.originReadout.textContent = state.origin ? 'Your start · (0, 0, 0)' : 'Choose a point';
-  const targetPoint = state.target ? relativeCoordinate(state.target) : null;
-  elements.targetReadout.textContent = targetPoint
-    ? `(${targetPoint.x.toFixed(1)}, ${targetPoint.y.toFixed(1)}, ${targetPoint.z.toFixed(1)}) m`
-    : 'Enter coordinates';
-  elements.destinationForm.disabled = !state.scan || !state.origin;
-  elements.routeButton.disabled = !state.scan || !state.origin || !state.target;
-  document.querySelectorAll('.tool-button').forEach(button => { button.disabled = !state.scan; });
-  if (state.target && syncInputs) {
-    const point = relativeCoordinate(state.target);
-    elements.targetX.value = String(point.x);
-    elements.targetY.value = String(point.y);
-    elements.targetZ.value = String(point.z);
-  }
+function updateReadouts() {
+  elements.startForm.disabled = !state.scan || state.routing;
+  elements.destinationForm.disabled = !state.scan || state.routing;
+  elements.routeButton.disabled = !state.scan || !state.origin || !state.target || state.routing;
+  elements.routeButton.textContent = state.routing ? 'Finding your route…' : 'Create route animation →';
   if (state.scan?.metadata?.elevationAvailable === false) {
-    elements.targetZ.value = '0';
-    elements.targetZ.disabled = true;
-    elements.zHelp.textContent = 'This phone-camera trail is flat; height was not measured.';
+    elements.startZ.value = '0'; elements.targetZ.value = '0';
+    elements.startZ.disabled = true; elements.targetZ.disabled = true;
+    elements.startHelp.textContent = 'Your camera trail is flat. Height was not measured.';
+    elements.zHelp.textContent = 'Height is not measured; this value stays at 0.';
   } else {
-    elements.targetZ.disabled = false;
-    elements.zHelp.textContent = 'Coordinates are relative to the start you selected.';
+    elements.startZ.disabled = false; elements.targetZ.disabled = false;
+    elements.startHelp.textContent = scanAnchor() ? 'This scan starts at 0, 0, 0.' : 'Enter your current location using the scan file’s coordinates.';
+    elements.zHelp.textContent = 'Use the same scan coordinates shown in the map limits.';
   }
   updateBounds();
 }
 
-function selectCell(cell) {
-  if (!state.scan) return;
-  clearRoute();
-  if (state.mode === 'origin') {
-    if (!cell.walkable || cell.blocked) return showMessage('Choose a confirmed start', 'Mark this point as walked or confirm it first.', true);
-    state.origin = cell;
-    state.target = null;
-    elements.targetX.value = ''; elements.targetY.value = ''; elements.targetZ.value = '';
-    showMessage('Start point set', 'This point is now zero. The other values are measured from here.');
-  } else if (state.mode === 'walkable') {
-    cell.walkable = true; cell.blocked = false;
-    showMessage('Path confirmed', 'Only mapped places you confirm can be used for a route.');
-  } else if (state.mode === 'blocked') {
-    cell.walkable = false; cell.blocked = true;
-    showMessage('Place marked blocked', 'The route will avoid this place.');
+function cellForMapCoordinate(point) {
+  const anchor = scanAnchor();
+  if (anchor) return cellForRelativeCoordinate(state.scan, anchor, point);
+  const x = Math.floor((point.x - state.scan.origin.x) / state.scan.cellSize);
+  const y = Math.floor((point.y - state.scan.origin.y) / state.scan.cellSize);
+  const cell = cellAt(x, y);
+  if (!cell?.observed) return null;
+  const mapped = absoluteCoordinate(cell);
+  const verticalTolerance = Math.max(0.3, state.scan.cellSize);
+  if (state.scan.metadata?.elevationAvailable !== false && Math.abs(mapped.z - point.z) > verticalTolerance) return null;
+  return cell;
+}
+
+function readCoordinate(fields, label) {
+  const raw = fields.map(field => field.value.trim());
+  if (raw.some(value => value === '')) return { point: null, error: `Enter the ${label} X, Y and Z values.` };
+  const values = raw.map(Number);
+  if (!values.every(Number.isFinite)) return { point: null, error: `Use numbers for the ${label} coordinates.` };
+  return { point: { x: values[0], y: values[1], z: values[2] }, error: null };
+}
+
+function pointInsideBounds(point, label, bounds) {
+  const pad = state.scan.cellSize / 2;
+  for (const [axis, name] of [['x', 'sideways X'], ['y', 'forward Y']]) {
+    if (point[axis] < bounds[axis].min - pad || point[axis] > bounds[axis].max + pad) {
+      return `The ${label} ${name} value is outside this map. Use ${bounds[axis].min.toFixed(1)} to ${bounds[axis].max.toFixed(1)} m.`;
+    }
   }
-  updateReadouts();
-  renderMap();
+  if (state.scan.metadata?.elevationAvailable !== false && (point.z < bounds.z.min - pad || point.z > bounds.z.max + pad)) {
+    return `The ${label} height is outside this map. Use ${bounds.z.min.toFixed(1)} to ${bounds.z.max.toFixed(1)} m.`;
+  }
+  return null;
 }
 
 function resolveCoordinateInputs() {
-  if (!state.scan || !state.origin) return { target: null, error: 'Set a start point first.' };
-  const raw = [elements.targetX.value, elements.targetY.value, elements.targetZ.value];
-  if (raw.some(value => value.trim() === '')) return { target: null, error: 'Enter all available destination coordinates.' };
-  const [x, y, z] = raw.map(Number);
-  if (![x, y, z].every(Number.isFinite)) return { target: null, error: 'Enter valid numbers for the destination.' };
+  if (!state.scan) return { origin: null, target: null, error: 'Load or create a map first.' };
+  const start = readCoordinate([elements.startX, elements.startY, elements.startZ], 'starting point');
+  if (start.error) return { origin: null, target: null, error: start.error, field: 'start' };
+  const destination = readCoordinate([elements.targetX, elements.targetY, elements.targetZ], 'destination');
+  if (destination.error) return { origin: null, target: null, error: destination.error, field: 'destination' };
   const bounds = computeBounds();
-  const pad = state.scan.cellSize / 2;
-  if (x < bounds.x.min - pad || x > bounds.x.max + pad || y < bounds.y.min - pad || y > bounds.y.max + pad) {
-    return { target: null, error: `Outside this map. Sideways range is ${bounds.x.min.toFixed(1)} to ${bounds.x.max.toFixed(1)} m; forward range is ${bounds.y.min.toFixed(1)} to ${bounds.y.max.toFixed(1)} m.` };
-  }
-  if (state.scan.metadata?.elevationAvailable !== false && (z < bounds.z.min - pad || z > bounds.z.max + pad)) {
-    return { target: null, error: `Outside the mapped height. Height range is ${bounds.z.min.toFixed(1)} to ${bounds.z.max.toFixed(1)} m.` };
-  }
-  const target = cellForRelativeCoordinate(state.scan, state.origin, { x, y, z });
-  if (!target) return { target: null, error: 'There is no measured map point at those coordinates. Choose a mapped point or adjust the values.' };
-  return { target, error: null };
+  const startError = pointInsideBounds(start.point, 'starting point', bounds);
+  if (startError) return { origin: null, target: null, error: startError, field: 'start' };
+  const targetError = pointInsideBounds(destination.point, 'destination', bounds);
+  if (targetError) return { origin: null, target: null, error: targetError, field: 'destination' };
+  const origin = cellForMapCoordinate(start.point);
+  if (!origin) return { origin: null, target: null, error: 'Your starting coordinates do not land on a captured map point. Check the map and adjust them.', field: 'start' };
+  const target = cellForMapCoordinate(destination.point);
+  if (!target) return { origin, target: null, error: 'That destination is inside the map limits, but no captured point is there. Choose a point on the map.', field: 'destination' };
+  return { origin, target, error: null };
 }
 
 function onCoordinateInput() {
   clearRoute();
   const result = resolveCoordinateInputs();
+  state.origin = result.origin;
   state.target = result.target;
-  updateReadouts({ syncInputs: false });
-  if (result.error && elements.targetX.value && elements.targetY.value) showMessage('Check this destination', result.error, true);
-  else showMessage(state.target ? 'Destination found' : 'Enter a destination', state.target ? 'This point is inside the mapped area.' : 'Enter a point inside the shown map limits.');
+  updateReadouts();
+  if (result.error) {
+    const complete = [elements.startX, elements.startY, elements.startZ, elements.targetX, elements.targetY, elements.targetZ].every(field => field.value.trim() !== '');
+    showMessage(complete ? 'Check your coordinates' : 'Enter two points', complete ? result.error : 'First enter where you are now, then enter where you want to go.');
+  } else {
+    showMessage('Both points are on the map', 'Create the route animation when you are ready.');
+  }
   renderMap();
 }
 
-function calculateRoute() {
+function planRouteInWorker(scan, start, goal) {
+  if (typeof Worker !== 'function') {
+    return Promise.resolve().then(() => findShortestPath(scan, start, goal, { maxSlopeDeg: 35, allowUnconfirmed: true }));
+  }
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./src/route-worker.js', import.meta.url), { type: 'module' });
+    const requestId = ++state.routeRequestId;
+    state.routeWorker = worker;
+    state.pendingRoute = { resolve, reject, requestId };
+    worker.addEventListener('message', event => {
+      const data = event.data;
+      if (data.requestId !== requestId) return;
+      if (data.type === 'progress') {
+        const { visited, total } = data.progress;
+        elements.processingStatus.textContent = 'Searching for a connected route through the captured points…';
+        elements.processingCount.textContent = `${visited.toLocaleString()} of ${total.toLocaleString()} mapped points checked`;
+        elements.processingProgress.value = Math.min(95, Math.round(visited / Math.max(total, 1) * 100));
+        return;
+      }
+      worker.terminate();
+      state.routeWorker = null;
+      state.pendingRoute = null;
+      if (data.type === 'error') reject(new Error(data.error));
+      else resolve(data.route);
+    });
+    worker.addEventListener('error', event => {
+      worker.terminate();
+      state.routeWorker = null;
+      state.pendingRoute = null;
+      reject(new Error(event.message || 'The route worker could not process this map.'));
+    }, { once: true });
+    const { cellsByKey, ...scanData } = scan;
+    worker.postMessage({ scan: scanData, start, goal, requestId });
+  });
+}
+
+async function calculateRoute() {
   const result = resolveCoordinateInputs();
-  if (result.error) { state.target = null; updateReadouts({ syncInputs: false }); return showMessage('Check this destination', result.error, true); }
-  state.target = result.target;
-  if (state.target.x === state.origin.x && state.target.y === state.origin.y) return showMessage('You are already at this point', 'Choose a destination different from your start.');
+  if (result.error) {
+    state.origin = result.origin; state.target = result.target;
+    updateReadouts();
+    return showMessage('Check your coordinates', result.error, true);
+  }
+  if (result.origin.x === result.target.x && result.origin.y === result.target.y) return showMessage('You are already at this point', 'Choose a different destination.');
+  state.origin = result.origin; state.target = result.target;
+  state.routing = true;
+  clearRoute();
+  elements.routeProcessing.hidden = false;
+  elements.processingStatus.textContent = 'Matching both locations to the mapped points…';
+  elements.processingCount.textContent = `${state.scan.cells.length.toLocaleString()} mapped points ready`;
+  elements.processingProgress.value = 0;
+  updateReadouts();
+  showMessage('Finding the route', 'Checking your coordinates against the captured map.');
+  await new Promise(resolve => requestAnimationFrame(resolve));
   try {
-    state.route = findShortestPath(state.scan, state.origin, state.target, { maxSlopeDeg: 35 });
-    if (!state.route) return showMessage('No route through the confirmed map', 'Confirm connected walkable cells or choose a different destination.', true);
-    state.routeProgress = 0;
+    state.route = await planRouteInWorker(state.scan, state.origin, state.target);
+    elements.processingProgress.value = 100;
+    elements.routeProcessing.hidden = true;
+    if (!state.route) {
+      state.route = null;
+      return showMessage('No connected route found', 'The start and destination are on the map, but captured points do not connect them. Try another coordinate pair.', true);
+    }
     const cameraOnly = state.scan.metadata?.elevationAvailable === false;
-    showMessage('Route ready', cameraOnly
-      ? `About ${state.route.distanceMeters.toFixed(1)} m along your measured 2D trail. Height is unknown.`
-      : `About ${state.route.distanceMeters.toFixed(1)} m through mapped, confirmed cells.`);
+    const detail = cameraOnly
+      ? `${state.route.distanceMeters.toFixed(1)} m along the entered 2D trail. Height is not measured.`
+      : `${state.route.distanceMeters.toFixed(1)} m across connected captured points.`;
+    showMessage('Your route animation is ready', detail);
     elements.distanceValue.textContent = `${state.route.distanceMeters.toFixed(1)} m`;
     elements.heightValue.textContent = cameraOnly ? 'Not measured' : `${state.route.verticalChangeMeters > 0 ? '+' : ''}${state.route.verticalChangeMeters.toFixed(1)} m`;
     elements.routePreview.hidden = false;
@@ -303,7 +363,14 @@ function calculateRoute() {
     elements.routeProgress.disabled = false;
     setProgress(0);
     updateReadouts(); renderMap();
-  } catch (error) { showMessage('Route unavailable', error.message, true); }
+    togglePlayback();
+  } catch (error) {
+    elements.routeProcessing.hidden = true;
+    showMessage('Route processing failed', error.message, true);
+  } finally {
+    state.routing = false;
+    updateReadouts();
+  }
 }
 
 function setProgress(progress) {
@@ -339,6 +406,32 @@ function restartPlayback() { stopPlayback(); setProgress(0); }
 
 function setScanStatus(message) { elements.captureStatus.textContent = message; }
 
+function initScrollExperience() {
+  document.documentElement.classList.add('js');
+  const progress = document.querySelector('#scrollProgressBar');
+  const updateProgress = () => {
+    const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+    progress.style.transform = `scaleX(${scrollable > 0 ? window.scrollY / scrollable : 1})`;
+  };
+  window.addEventListener('scroll', updateProgress, { passive: true });
+  window.addEventListener('resize', updateProgress);
+  updateProgress();
+
+  const sections = document.querySelectorAll('.scroll-reveal');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+    sections.forEach(section => section.classList.add('is-visible'));
+    return;
+  }
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add('is-visible');
+      observer.unobserve(entry.target);
+    }
+  }, { threshold: 0.16, rootMargin: '0px 0px -40px 0px' });
+  sections.forEach(section => observer.observe(section));
+}
+
 function showCapture(mode) {
   state.cameraMode = mode;
   elements.capturePanel.hidden = false;
@@ -357,6 +450,20 @@ function showCapture(mode) {
   document.querySelector('#mapper').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function anchorDepthScanToStart(scan) {
+  if (!scan.cells.length) return scan;
+  let nearest = scan.cells[0];
+  let nearestDistance = Infinity;
+  for (const cell of scan.cells) {
+    const point = coordinateForCell(scan, cell);
+    const distance = point.x ** 2 + point.y ** 2 + point.z ** 2;
+    if (distance < nearestDistance) { nearest = cell; nearestDistance = distance; }
+  }
+  scan.metadata.startCell = { x: nearest.x, y: nearest.y };
+  scan.metadata.coordinateReference = 'nearest-captured-point-to-scan-start';
+  return scan;
+}
+
 function loadScan(rawScan, title = 'Your area is mapped', saveAfterLoad = false) {
   stopCamera();
   state.activeScan = null;
@@ -371,22 +478,19 @@ function loadScan(rawScan, title = 'Your area is mapped', saveAfterLoad = false)
   const phoneTrail = state.scan.metadata?.elevationAvailable === false;
   const partialLabel = state.scan.metadata?.partial ? ' · partial section' : '';
   elements.mapMeta.textContent = phoneTrail
-    ? `${state.scan.metadata?.checkpointCount ?? 1} camera checkpoints · 2D trail · height not measured${partialLabel}`
-    : `${state.scan.width} × ${state.scan.height} map cells · ${state.scan.cellSize} m resolution${partialLabel}`;
+    ? `${state.scan.metadata?.checkpointCount ?? 1} camera checkpoints · 2D trail · height not measured${partialLabel}. Enter where you are, then where you want to go.`
+    : `${state.scan.width} × ${state.scan.height} map cells · ${state.scan.cellSize} m resolution${partialLabel}. Enter where you are, then where you want to go.`;
   elements.saveMap.disabled = false;
-  elements.targetX.value = ''; elements.targetY.value = ''; elements.targetZ.value = phoneTrail ? '0' : '';
-  elements.targetZ.disabled = phoneTrail;
-  if (phoneTrail && state.scan.metadata?.startCell) {
-    state.origin = cellAt(state.scan.metadata.startCell.x, state.scan.metadata.startCell.y);
-    state.mode = 'origin';
-  } else {
-    state.mode = 'walkable';
+  for (const field of [elements.startX, elements.startY, elements.startZ, elements.targetX, elements.targetY, elements.targetZ]) field.value = '';
+  state.origin = scanAnchor();
+  if (state.origin) {
+    elements.startX.value = '0'; elements.startY.value = '0'; elements.startZ.value = '0';
   }
-  setMode(state.mode);
-  updateReadouts({ syncInputs: false });
+  if (phoneTrail) { elements.startZ.value = '0'; elements.targetZ.value = '0'; }
+  updateReadouts();
   showMessage('Map ready', phoneTrail
-    ? `This is a user-measured 2D trail from your checkpoints. It does not contain terrain height.${state.scan.metadata?.partial ? ' It is a saved partial section.' : ''}`
-    : `Confirm mapped places you know are walkable, then choose your start and destination.${state.scan.metadata?.partial ? ' This is a saved partial section.' : ''}`);
+    ? `Your 2D trail is ready. Enter the destination; height is not measured.${state.scan.metadata?.partial ? ' This is a saved partial section.' : ''}`
+    : `Enter your starting coordinates, then the destination. Use the map limits shown below.${state.scan.metadata?.partial ? ' This is a saved partial section.' : ''}`);
   renderMap();
   if (saveAfterLoad) void saveScanFile(state.scan, 'coordinate-map.json');
   elements.mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -420,14 +524,14 @@ async function saveScanFile(scan, filename = 'coordinate-map.json') {
 
 async function importScan(file) {
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) throw new Error('Choose a map or point-cloud file smaller than 10 MB.');
+  if (file.size > 10 * 1024 * 1024) throw new Error('Choose a supported scan smaller than 10 MB.');
+  if (state.routing) throw new Error('Wait for the current route calculation to finish before opening another scan.');
   if (state.activeScan || state.cameraStream) throw new Error('Finish or save the camera scan before opening another map.');
-  const text = await file.text();
   let scan;
   if (file.name.toLowerCase().endsWith('.json')) {
-    const data = JSON.parse(text);
+    const data = JSON.parse(await file.text());
     if (data?.schema === 'fieldnote.scan.v1') {
-      loadScan(data, 'Saved depth scan');
+      loadScan(data, 'Saved map');
       return;
     }
     const sourcePoints = Array.isArray(data) ? data : data?.points;
@@ -436,12 +540,19 @@ async function importScan(file) {
       ? { x: Number(point[0]), y: Number(point[1]), z: Number(point[2]) }
       : { x: Number(point.x), y: Number(point.y), z: Number(point.z) });
     scan = scanPointsToGrid(points, 0.5, { allowPartial: true });
+  } else if (file.name.toLowerCase().endsWith('.ply')) {
+    const buffer = await file.arrayBuffer();
+    const prefix = new TextDecoder().decode(buffer.slice(0, Math.min(buffer.byteLength, 4_096)));
+    const points = /format\s+ascii\s+1\.0/.test(prefix)
+      ? parsePointCloud(new TextDecoder().decode(buffer), file.name)
+      : parsePointCloudBuffer(buffer, file.name);
+    scan = scanPointsToGrid(points, 0.5, { allowPartial: true });
   } else {
-    scan = scanPointsToGrid(parsePointCloud(text, file.name), 0.5, { allowPartial: true });
+    scan = scanPointsToGrid(parsePointCloud(await file.text(), file.name), 0.5, { allowPartial: true });
   }
   scan.metadata.source = 'imported-point-cloud';
   scan.metadata.partial = false;
-  loadScan(scan, 'Imported depth map');
+  loadScan(scan, 'Imported point map');
 }
 
 function openSaveConfirm(context) {
@@ -475,6 +586,7 @@ async function saveAndContinue() {
     const scan = state.saveContext === 'phone'
       ? makePhoneScan(true)
       : scanPointsToGrid(state.activeScan?.snapshot().points ?? [], 0.5, { allowPartial: true });
+    if (state.saveContext === 'depth') anchorDepthScanToStart(scan);
     if (state.saveContext === 'depth') scan.metadata.depthViews = state.activeScan.snapshot().depthFrames;
     const saved = await saveScanFile(scan, `coordinate-section-${Date.now()}.json`);
     if (saved) setScanStatus('Section saved. Keep scanning whenever you are ready.');
@@ -503,7 +615,7 @@ async function finishAndSave() {
       state.depthFinishing = true;
       try {
         const result = await state.activeScan.stop();
-        scan = scanPointsToGrid(result.points, 0.5, { allowPartial: true });
+        scan = anchorDepthScanToStart(scanPointsToGrid(result.points, 0.5, { allowPartial: true }));
         scan.metadata.depthViews = result.depthFrames;
         scan.metadata.partial = false;
       } finally {
@@ -514,7 +626,7 @@ async function finishAndSave() {
     closeSaveConfirm();
     loadScan(scan, 'Your area is mapped');
     const saved = await saveScanFile(scan);
-    if (saved) showMessage('Map processed and saved', 'Coordinate limits are ready. Choose your start and set a destination.');
+    if (saved) showMessage('Map processed and saved', 'Enter your starting coordinates, then enter the destination.');
   } catch (error) {
     setScanStatus(error.message);
     if (!elements.saveConfirm.hidden) elements.saveMessage.textContent = error.message;
@@ -530,6 +642,7 @@ async function finishAndSave() {
 }
 
 async function startDepthScan() {
+  if (state.routing) return;
   showCapture('depth');
   elements.capturePanel.classList.add('depth-active');
   elements.xrOverlay.hidden = false;
@@ -553,7 +666,7 @@ async function startDepthScan() {
       if (state.activeScan !== active) return;
       state.activeScan = null;
       try {
-        const scan = scanPointsToGrid(result.points, 0.5, { allowPartial: true });
+        const scan = anchorDepthScanToStart(scanPointsToGrid(result.points, 0.5, { allowPartial: true }));
         scan.metadata.depthViews = result.depthFrames;
         loadScan(scan, 'Your area is mapped');
       } catch (error) { setScanStatus(error.message); elements.capturePanel.hidden = false; }
@@ -586,6 +699,7 @@ async function waitForVideoFrame() {
 
 async function startPhoneScan() {
   try {
+    if (state.routing) throw new Error('Wait for the route calculation to finish before starting another scan.');
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot open the camera. Open the site over HTTPS in a supported browser.');
     showCapture('phone');
     setScanStatus('Requesting camera access…');
@@ -651,19 +765,18 @@ async function checkDevice() {
   if (result.supported) {
     elements.depthScan.disabled = false;
     elements.depthScan.innerHTML = 'Start live depth scan <span aria-hidden="true">↗</span>';
-    elements.depthStatus.textContent = 'This browser can start AR. It will confirm depth sensing after you tap.';
+    elements.depthStatus.textContent = 'This browser can request AR. It will check for a depth stream when you start.';
   } else {
     elements.depthScan.disabled = true;
     elements.depthScan.textContent = 'Depth scan unavailable here';
     elements.depthStatus.textContent = /iPhone|iPad|iPod/i.test(navigator.userAgent)
-      ? 'Safari cannot pass iPhone LiDAR into a website. Choose a saved depth map or use the phone-camera trail.'
+      ? 'iPhone browsers do not provide the WebXR live AR this scan needs. A 13 Pro has LiDAR, but this website still cannot access it; the base iPhone 13 has no LiDAR. Use the camera trail or a saved scan.'
       : `${result.message} Choose a saved depth map or use the phone-camera trail.`;
   }
   elements.phoneScan.disabled = !navigator.mediaDevices?.getUserMedia;
   if (elements.phoneScan.disabled) elements.phoneScan.textContent = 'Camera unavailable in this browser';
 }
 
-document.querySelectorAll('.tool-button').forEach(button => button.addEventListener('click', () => setMode(button.dataset.mode)));
 document.querySelectorAll('.direction-button').forEach(button => button.addEventListener('click', () => {
   state.selectedHeading = Number(button.dataset.heading);
   document.querySelectorAll('.direction-button').forEach(option => {
@@ -695,12 +808,13 @@ elements.routeProgress.addEventListener('input', event => {
   stopPlayback();
   setProgress(Number(event.target.value) / 1_000);
 });
-for (const input of [elements.targetX, elements.targetY, elements.targetZ]) input.addEventListener('input', onCoordinateInput);
+for (const input of [elements.startX, elements.startY, elements.startZ, elements.targetX, elements.targetY, elements.targetZ]) input.addEventListener('input', onCoordinateInput);
 window.addEventListener('pagehide', () => {
   stopCamera();
   state.activeScan?.stop();
+  state.routeWorker?.terminate();
   stopPlayback();
 });
 
-setMode('walkable');
+initScrollExperience();
 checkDevice();
