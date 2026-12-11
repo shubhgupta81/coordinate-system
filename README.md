@@ -1,23 +1,31 @@
-# Fieldnote Spatial Lab
+# Fieldnote Spatial Mapping
 
-An educational coordinate mapping prototype for a college project. The site explains a local XYZ coordinate frame and lets visitors edit a sample terrain grid, choose an origin and destination, enter destination coordinates, add blocked cells, and calculate a short traversable path.
+A premium, mobile-first website for building a local XYZ scan map and calculating a shortest route through cells a person has explicitly confirmed as walkable.
 
-## Version 1 scope
+## Current scanner support
 
-- Static website hosted with GitHub Pages.
-- Relative coordinates in meters: **X** is right, **Y** is forward, and **Z** is elevation above the selected origin.
-- The sample map is generated in the browser. It is not captured from a camera or depth sensor.
-- Route planning uses A* over an 8-connected 2D grid. Each edge cost is its 3D Euclidean length, using the sample elevation at each cell. Diagonal moves cannot cut between blocked cells.
-- The route is a shortest path in this simplified grid model. It is not live navigation, a mountain-safe route, or proof that an area is walkable.
+- On compatible HTTPS browsers, the site requests a WebXR `immersive-ar` session with the `depth-sensing` feature only after **Start depth scan** is tapped.
+- Depth samples are processed locally into a sparse map. Cells are **not** automatically treated as walkable; users must review the map and confirm traversable cells.
+- On iPhone Safari, ordinary websites cannot read ARKit LiDAR depth. An iPhone requires a native ARKit scanner on LiDAR-capable hardware; this project accepts the documented JSON interchange format from `docs/SCAN_FORMAT.md`.
+- This environment has no Xcode installation, so native iOS scanner source is not included in a published release until it can be built and checked with Xcode.
 
-## Run locally
+## Coordinates and routing
 
-Open `index.html` in a modern browser. No build tools or server-side code are needed.
+The local frame uses X right, Y forward from scan start, and Z up, in meters. A user selects the displayed map origin and destination. A-star searches eight-connected observed cells, forbids diagonal corner cutting, rejects unknown or blocked cells, and applies a 35° sample slope cap. The planner reports route length, height change, and waypoint count.
 
-## Publish with GitHub Pages
+The route is an experimental path through a reviewed scan. It is not certified for mountain navigation or proof of safety.
 
-In the repository, open **Settings → Pages**, select **Deploy from a branch**, then choose the `main` branch and `/ (root)`. GitHub Pages will publish the site at `https://shubhgupta81.github.io/coordinate-system/` after its first successful build.
+## Run and check
 
-## Camera and future work
+Serve this static folder over HTTPS (or localhost) in a supported browser. Camera/AR APIs require a secure context.
 
-This version does not request camera access. A browser website cannot reliably read iPhone LiDAR depth; real iPhone depth capture would require an ARKit native app or a device-specific integration. Future steps could add sensor capture, scan-quality checks, map persistence, slope constraints, and object detection, with device and field validation before any real-world navigation use.
+```sh
+npm test
+node --check app.js
+node --check src/scanner.js
+node --check src/planner.js
+```
+
+## GitHub Pages
+
+In repository Settings → Pages, publish the `main` branch from the root folder. The static website is hosted at `https://shubhgupta81.github.io/coordinate-system/`.

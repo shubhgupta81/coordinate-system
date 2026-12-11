@@ -1,338 +1,276 @@
-(() => {
-  'use strict';
+import { coordinateForCell, findShortestPath, validateScan } from './src/planner.js';
+import { detectDepthSupport, scanPointsToGrid, startDepthScan } from './src/scanner.js';
 
-  const COLS = 24;
-  const ROWS = 16;
-  const CELL_METERS = 1;
-  const svg = document.querySelector('#mapSvg');
-  const originValue = document.querySelector('#originValue');
-  const targetValue = document.querySelector('#targetValue');
-  const targetXInput = document.querySelector('#targetX');
-  const targetYInput = document.querySelector('#targetY');
-  const inputHint = document.querySelector('#inputHint');
-  const routeResult = document.querySelector('#routeResult');
-  const modeHint = document.querySelector('#modeHint');
-  const moveDirection = document.querySelector('#moveDirection');
-  const moveDistance = document.querySelector('#moveDistance');
-  const routeMeters = document.querySelector('#routeMeters');
-  const heightDelta = document.querySelector('#heightDelta');
-  const gridSteps = document.querySelector('#gridSteps');
-  const NS = 'http://www.w3.org/2000/svg';
-  const modeCopy = {
-    origin: 'Click a grid cell to set the origin.',
-    target: 'Click a grid cell to choose the destination.',
-    obstacle: 'Click cells to toggle blocked terrain.'
-  };
+const $ = selector => document.querySelector(selector);
+const NS = 'http://www.w3.org/2000/svg';
+const state = { scan: null, origin: null, target: null, route: null, mode: 'origin', activeScan: null };
+const elements = {
+  scanButton: $('#scanButton'), scanStatus: $('#scanStatus'), sensorTitle: $('#sensorTitle'), sensorDescription: $('#sensorDescription'),
+  sessionLabel: $('#sessionLabel'), mapTitle: $('#mapTitle'), mapMeta: $('#mapMeta'), mapStage: $('#mapStage'), mapSvg: $('#mapSvg'),
+  emptyState: $('#emptyState'), routeButton: $('#routeButton'), routeOutput: $('#routeOutput'), originReadout: $('#originReadout'), targetReadout: $('#targetReadout'),
+  targetX: $('#targetX'), targetY: $('#targetY'), toolHint: $('#toolHint'), exportButton: $('#exportScan'), distanceValue: $('#distanceValue'),
+  heightValue: $('#heightValue'), waypointValue: $('#waypointValue'), xrOverlay: $('#xrOverlay'), xrStatus: $('#xrStatus'), finishScan: $('#finishScan')
+};
+const toolHints = {
+  origin: 'Tap an observed cell to set the origin. It becomes your (0, 0, 0) reference.',
+  target: 'Tap an observed cell to choose your destination.',
+  walkable: 'Tap observed cells you have confirmed are traversable.',
+  blocked: 'Tap observed cells that should be excluded from the route.'
+};
 
-  let terrain;
-  let blocked;
-  let origin;
-  let target;
-  let mode = 'origin';
-  let route = [];
-  let routeLength = 0;
+function svgElement(name, attributes = {}) {
+  const node = document.createElementNS(NS, name);
+  Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
+  return node;
+}
 
-  function elevationAt(x, y) {
-    const h = 3.2 * Math.sin(x * 0.32) + 2.4 * Math.cos(y * 0.38) + 1.1 * Math.sin((x + y) * 0.21);
-    return Math.round(h * 10) / 10;
+function cellAt(x, y) { return state.scan?.cells.find(cell => cell.x === x && cell.y === y) ?? null; }
+function cellKey(cell) { return `${cell.x},${cell.y}`; }
+function originCoordinate(cell) {
+  if (!cell || !state.scan) return null;
+  return coordinateForCell(state.scan, cell);
+}
+function relativeCoordinate(cell) {
+  if (!cell || !state.origin || !state.scan) return null;
+  const p = originCoordinate(cell);
+  const o = originCoordinate(state.origin);
+  return { x: Math.round((p.x - o.x) * 100) / 100, y: Math.round((p.y - o.y) * 100) / 100, z: Math.round((p.z - o.z) * 100) / 100 };
+}
+function formatCoordinate(cell) {
+  const p = relativeCoordinate(cell);
+  return p ? `(${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}) m` : '—';
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll('.tool-button').forEach(button => {
+    const active = button.dataset.mode === mode;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+    button.disabled = !state.scan;
+  });
+  elements.toolHint.textContent = toolHints[mode];
+}
+
+function showRouteError(message) {
+  state.route = null;
+  elements.routeOutput.classList.add('error');
+  elements.routeOutput.innerHTML = `<strong>Route unavailable</strong><p>${message}</p>`;
+  elements.distanceValue.textContent = '—';
+  elements.heightValue.textContent = '—';
+  elements.waypointValue.textContent = '—';
+  renderMap();
+}
+
+function updateReadouts() {
+  elements.originReadout.textContent = formatCoordinate(state.origin);
+  elements.targetReadout.textContent = formatCoordinate(state.target);
+  if (state.scan && state.origin && state.target) {
+    const p = relativeCoordinate(state.target);
+    elements.targetX.value = String(p.x);
+    elements.targetY.value = String(p.y);
+    elements.targetX.step = String(state.scan.cellSize);
+    elements.targetY.step = String(state.scan.cellSize);
   }
+  elements.routeButton.disabled = !state.scan || !state.origin || !state.target;
+  document.querySelectorAll('.tool-button').forEach(button => { button.disabled = !state.scan; });
+}
 
-  function cellId(x, y) { return `${x},${y}`; }
-  function sameCell(a, b) { return a.x === b.x && a.y === b.y; }
+function cellColor(z, minZ, maxZ) {
+  const t = Math.max(0, Math.min(1, (z - minZ) / (maxZ - minZ || 1)));
+  const from = [53, 83, 65], to = [153, 137, 101];
+  return `rgb(${from.map((value, i) => Math.round(value + (to[i] - value) * t)).join(',')})`;
+}
 
-  function reset() {
-    terrain = Array.from({ length: ROWS }, (_, row) => {
-      const y = ROWS - 1 - row;
-      return Array.from({ length: COLS }, (_, x) => elevationAt(x, y));
+function renderMap() {
+  elements.mapSvg.replaceChildren();
+  if (!state.scan) {
+    elements.mapStage.classList.remove('has-map');
+    elements.emptyState.hidden = false;
+    return;
+  }
+  elements.mapStage.classList.add('has-map');
+  elements.emptyState.hidden = true;
+  const width = 720, height = 480;
+  const cellW = width / state.scan.width, cellH = height / state.scan.height;
+  const zValues = state.scan.cells.map(cell => cell.z);
+  const minZ = Math.min(...zValues), maxZ = Math.max(...zValues);
+  elements.mapSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  elements.mapSvg.setAttribute('aria-label', `Imported depth map with ${state.scan.cells.length} observed cells`);
+  elements.mapMeta.textContent = `${state.scan.width} × ${state.scan.height} cells · ${state.scan.cellSize} m resolution`;
+  const cellLayer = svgElement('g');
+  for (const cell of state.scan.cells) {
+    const rect = svgElement('rect', {
+      x: cell.x * cellW + 1, y: (state.scan.height - 1 - cell.y) * cellH + 1, width: Math.max(1, cellW - 2), height: Math.max(1, cellH - 2), rx: 2,
+      fill: cell.blocked ? '#111916' : cellColor(cell.z, minZ, maxZ),
+      class: `map-cell${!cell.observed ? ' cell-unknown' : ''}${cell.blocked ? ' cell-blocked' : ''}${cell.walkable ? ' cell-walkable' : ''}`,
+      tabindex: '0', role: 'button', 'aria-label': `Observed cell ${formatCoordinate(cell)}${cell.walkable ? ', confirmed walkable' : ', not confirmed walkable'}`
     });
-    blocked = new Set();
-    [[5, 13], [6, 13], [7, 13], [8, 13], [8, 12], [8, 11], [13, 9], [14, 9], [15, 9], [16, 9], [16, 8], [16, 7], [19, 4], [20, 4], [20, 5], [3, 5], [4, 5], [4, 6]].forEach(([x, y]) => blocked.add(cellId(x, y)));
-    origin = { x: 2, y: 2 };
-    target = { x: 20, y: 13 };
-    setMode('origin');
-    calculateRoute();
+    rect.dataset.x = String(cell.x); rect.dataset.y = String(cell.y);
+    rect.addEventListener('click', () => selectCell(cell));
+    rect.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectCell(cell); } });
+    cellLayer.append(rect);
   }
+  elements.mapSvg.append(cellLayer);
 
-  function setMode(nextMode) {
-    mode = nextMode;
-    document.querySelectorAll('.mode-button').forEach(button => {
-      const selected = button.dataset.mode === mode;
-      button.classList.toggle('selected', selected);
-      button.setAttribute('aria-pressed', String(selected));
-    });
-    modeHint.textContent = modeCopy[mode];
+  if (state.origin && state.target) {
+    const ox = state.origin.x * cellW + cellW / 2;
+    const oy = (state.scan.height - 1 - state.origin.y) * cellH + cellH / 2;
+    const tx = state.target.x * cellW + cellW / 2;
+    const ty = (state.scan.height - 1 - state.target.y) * cellH + cellH / 2;
+    const ref = svgElement('g');
+    ref.append(svgElement('path', { d: `M${ox} ${oy}H${tx}`, class: 'map-ref-line map-ref-x' }));
+    ref.append(svgElement('path', { d: `M${tx} ${oy}V${ty}`, class: 'map-ref-line map-ref-y' }));
+    ref.append(svgElement('circle', { cx: tx, cy: oy, r: 4, class: 'map-ref-corner' }));
+    const p = relativeCoordinate(state.target);
+    const xText = svgElement('text', { x: (ox + tx) / 2, y: oy + (ty < oy ? 17 : -8), class: 'map-ref-label', fill: '#9fddc9', 'text-anchor': 'middle' });
+    xText.textContent = `ΔX ${p.x.toFixed(1)} m`;
+    const yText = svgElement('text', { x: tx + (tx < ox ? -7 : 7), y: (oy + ty) / 2, class: 'map-ref-label', fill: '#f1d98a', 'text-anchor': tx < ox ? 'end' : 'start' });
+    yText.textContent = `ΔY ${p.y.toFixed(1)} m`;
+    ref.append(xText, yText); elements.mapSvg.append(ref);
   }
-
-  function coords(cell) {
-    return {
-      x: (cell.x - origin.x) * CELL_METERS,
-      y: (cell.y - origin.y) * CELL_METERS,
-      z: Math.round((terrain[ROWS - 1 - cell.y][cell.x] - terrain[ROWS - 1 - origin.y][origin.x]) * 10) / 10
-    };
+  if (state.route?.cells.length > 1) {
+    const d = state.route.cells.map((cell, i) => `${i ? 'L' : 'M'}${cell.x * cellW + cellW / 2} ${(state.scan.height - 1 - cell.y) * cellH + cellH / 2}`).join(' ');
+    elements.mapSvg.append(svgElement('path', { d, class: 'map-route-line', 'aria-label': 'Calculated route' }));
   }
+  if (state.origin) addMarker(state.origin, 'map-origin-dot', cellW, cellH);
+  if (state.target) addMarker(state.target, 'map-target-dot', cellW, cellH);
+}
 
-  function formatCoords(cell) {
-    const p = coords(cell);
-    return `(${p.x}, ${p.y}, ${p.z})`;
+function addMarker(cell, className, cellW, cellH) {
+  elements.mapSvg.append(svgElement('circle', { cx: cell.x * cellW + cellW / 2, cy: (state.scan.height - 1 - cell.y) * cellH + cellH / 2, r: 6, class: className }));
+}
+
+function selectCell(cell) {
+  if (!state.scan || !cell.observed) return;
+  state.route = null;
+  if (state.mode === 'origin') {
+    if (!cell.walkable || cell.blocked) return showRouteError('Confirm the origin cell as walkable first.');
+    state.origin = cell;
+  } else if (state.mode === 'target') {
+    state.target = cell;
+  } else if (state.mode === 'walkable') {
+    cell.walkable = true; cell.blocked = false;
+  } else if (state.mode === 'blocked') {
+    cell.blocked = true; cell.walkable = false;
   }
+  updateReadouts(); renderMap();
+}
 
-  function neighbors(cell) {
-    const result = [];
-    for (let dy = -1; dy <= 1; dy += 1) {
-      for (let dx = -1; dx <= 1; dx += 1) {
-        if (dx === 0 && dy === 0) continue;
-        const x = cell.x + dx;
-        const y = cell.y + dy;
-        if (x < 0 || x >= COLS || y < 0 || y >= ROWS || blocked.has(cellId(x, y))) continue;
-        // Do not allow diagonal movement to slip between two blocked cells.
-        if (dx !== 0 && dy !== 0 && (blocked.has(cellId(cell.x + dx, cell.y)) || blocked.has(cellId(cell.x, cell.y + dy)))) continue;
-        result.push({ x, y });
-      }
-    }
-    return result;
-  }
-
-  function edgeCost(a, b) {
-    const dz = terrain[ROWS - 1 - b.y][b.x] - terrain[ROWS - 1 - a.y][a.x];
-    return Math.hypot(b.x - a.x, b.y - a.y, dz);
-  }
-
-  function heuristic(a, b) {
-    const dz = terrain[ROWS - 1 - b.y][b.x] - terrain[ROWS - 1 - a.y][a.x];
-    return Math.hypot(b.x - a.x, b.y - a.y, dz);
-  }
-
-  function findPath(start, end) {
-    if (blocked.has(cellId(end.x, end.y))) return [];
-    const startKey = cellId(start.x, start.y);
-    const endKey = cellId(end.x, end.y);
-    const open = new Map([[startKey, { ...start, f: heuristic(start, end) }]]);
-    const cameFrom = new Map();
-    const gScore = new Map([[startKey, 0]]);
-    const closed = new Set();
-
-    while (open.size) {
-      let currentKey;
-      let current;
-      for (const [key, item] of open) {
-        if (!current || item.f < current.f) { current = item; currentKey = key; }
-      }
-      if (currentKey === endKey) {
-        const path = [end];
-        let key = endKey;
-        while (cameFrom.has(key)) {
-          key = cameFrom.get(key);
-          const [x, y] = key.split(',').map(Number);
-          path.unshift({ x, y });
-        }
-        return path;
-      }
-      open.delete(currentKey);
-      closed.add(currentKey);
-      for (const next of neighbors(current)) {
-        const nextKey = cellId(next.x, next.y);
-        if (closed.has(nextKey)) continue;
-        const tentative = gScore.get(currentKey) + edgeCost(current, next);
-        if (tentative >= (gScore.get(nextKey) ?? Infinity)) continue;
-        cameFrom.set(nextKey, currentKey);
-        gScore.set(nextKey, tentative);
-        open.set(nextKey, { ...next, f: tentative + heuristic(next, end) });
-      }
-    }
-    return [];
-  }
-
-  function calculateRoute() {
-    route = findPath(origin, target);
-    routeLength = 0;
-    for (let i = 1; i < route.length; i += 1) routeLength += edgeCost(route[i - 1], route[i]);
-    updateReadout();
+function calculateRoute() {
+  if (!state.scan || !state.origin || !state.target) return;
+  try {
+    state.route = findShortestPath(state.scan, state.origin, state.target, { maxSlopeDeg: 35 });
+    if (!state.route) return showRouteError('No connected path exists through confirmed walkable cells below the 35° sample slope limit.');
+    elements.routeOutput.classList.remove('error');
+    elements.routeOutput.innerHTML = `<strong>Shortest mapped path · ${state.route.distanceMeters.toFixed(1)} m</strong><p>Only observed, confirmed cells are used. This is an experimental map route.</p>`;
+    elements.distanceValue.textContent = `${state.route.distanceMeters.toFixed(1)} m`;
+    const vertical = state.route.verticalChangeMeters;
+    elements.heightValue.textContent = `${vertical > 0 ? '+' : ''}${vertical.toFixed(1)} m`;
+    elements.waypointValue.textContent = String(state.route.waypointCount);
     renderMap();
+  } catch (error) { showRouteError(error.message); }
+}
+
+function loadScan(scan, title = 'Imported depth scan') {
+  state.scan = validateScan(scan);
+  state.origin = null; state.target = null; state.route = null;
+  elements.sessionLabel.textContent = 'SCAN LOADED · REVIEW CELLS';
+  elements.mapTitle.textContent = title;
+  elements.mapMeta.textContent = `${scan.width} × ${scan.height} cells · ${scan.cellSize} m resolution`;
+  elements.exportButton.disabled = false;
+  elements.routeOutput.classList.remove('error');
+  elements.routeOutput.innerHTML = '<strong>Map loaded</strong><p>Confirm a connected set of observed cells as walkable.</p>';
+  elements.distanceValue.textContent = '—'; elements.heightValue.textContent = '—'; elements.waypointValue.textContent = '—';
+  setMode('walkable'); updateReadouts(); renderMap();
+}
+
+function exportScan() {
+  if (!state.scan) return;
+  const blob = new Blob([JSON.stringify(state.scan, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob); link.download = 'fieldnote-scan.json'; link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+async function importScan(file) {
+  if (!file || file.size > 10 * 1024 * 1024) throw new Error('Choose a scan JSON file smaller than 10 MB.');
+  const scan = JSON.parse(await file.text());
+  loadScan(scan);
+}
+
+async function startScan() {
+  elements.scanButton.disabled = true;
+  elements.scanButton.textContent = 'Starting secure depth session…';
+  try {
+    const active = await startDepthScan({ overlayRoot: elements.xrOverlay, onStatus: text => { elements.xrStatus.textContent = text; } });
+    state.activeScan = active;
+    elements.xrOverlay.hidden = false;
+    elements.scanButton.textContent = 'Depth scan active';
+    elements.sessionLabel.textContent = 'DEPTH SCAN ACTIVE';
+    const result = await active.finished;
+    elements.xrOverlay.hidden = true;
+    state.activeScan = null;
+    const scan = scanPointsToGrid(result.points);
+    scan.metadata.depthViews = result.depthFrames;
+    loadScan(scan, 'Live WebXR depth scan');
+    elements.sensorTitle.textContent = 'Depth scan complete';
+    elements.sensorDescription.textContent = `${result.depthFrames} depth views captured on this device. Review cells before routing.`;
+    elements.scanStatus.classList.add('supported');
+    elements.scanButton.textContent = 'Scan another area';
+    elements.sessionLabel.textContent = 'SCAN READY · REVIEW CELLS';
+  } catch (error) {
+    elements.xrOverlay.hidden = true;
+    elements.scanStatus.classList.remove('supported');
+    elements.scanStatus.classList.add('unsupported');
+    elements.sensorTitle.textContent = 'Depth scan could not start';
+    elements.sensorDescription.textContent = error.message;
+    elements.scanButton.textContent = 'Try depth scan again';
+  } finally {
+    elements.scanButton.disabled = false;
   }
+}
 
-  function updateReadout() {
-    originValue.innerHTML = `${formatCoords(origin)} <small>m</small>`;
-    targetValue.innerHTML = `${formatCoords(target)} <small>m</small>`;
-    const targetCoords = coords(target);
-    targetXInput.value = String(targetCoords.x);
-    targetYInput.value = String(targetCoords.y);
-    inputHint.textContent = `Enter whole meters within this ${COLS} × ${ROWS} m sample map, or select a cell.`;
-    inputHint.classList.remove('input-error');
-    routeResult.classList.toggle('error', route.length === 0);
-    const verticalChange = coords(target).z;
-    heightDelta.textContent = `${verticalChange > 0 ? '+' : ''}${verticalChange.toFixed(1)} m`;
-    if (!route.length) {
-      routeMeters.textContent = '—';
-      gridSteps.textContent = '—';
-      routeResult.innerHTML = '<div class="result-mark">!</div><div><strong>No traversable route</strong><p>Choose another destination or remove an obstacle.</p></div>';
-      moveDirection.textContent = '—';
-      moveDistance.textContent = 'No route from this origin';
-      return;
-    }
-    routeMeters.textContent = `${routeLength.toFixed(1)} m`;
-    gridSteps.textContent = String(Math.max(0, route.length - 1));
-    routeResult.innerHTML = `<div class="result-mark">↗</div><div><strong>Route calculated · ${routeLength.toFixed(1)} m</strong><p>${Math.max(0, route.length - 1)} grid moves · blocked cells avoided</p></div>`;
-    const first = route[1];
-    if (!first) {
-      moveDirection.textContent = 'ARRIVED';
-      moveDistance.textContent = 'Origin and destination match';
-      return;
-    }
-    const dx = first.x - origin.x;
-    const dy = first.y - origin.y;
-    moveDirection.textContent = `${dx > 0 ? '+X' : dx < 0 ? '−X' : '·'} / ${dy > 0 ? '+Y' : dy < 0 ? '−Y' : '·'}`;
-    moveDistance.textContent = `${edgeCost(origin, first).toFixed(1)} m to first waypoint`;
+async function checkDevice() {
+  const result = await detectDepthSupport();
+  elements.scanStatus.classList.toggle('supported', result.supported);
+  elements.scanStatus.classList.toggle('unsupported', !result.supported);
+  if (result.supported) {
+    elements.sensorTitle.textContent = 'WebXR AR available';
+    elements.sensorDescription.textContent = 'Depth access is requested only when you start a scan.';
+    elements.scanButton.disabled = false;
+    elements.scanButton.textContent = 'Start depth scan →';
+  } else {
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    elements.sensorTitle.textContent = isIOS ? 'iPhone browser depth unavailable' : 'No WebXR depth scanner detected';
+    elements.sensorDescription.textContent = isIOS
+      ? 'Safari cannot pass LiDAR depth to a website. A native ARKit scanner on a LiDAR iPhone is required; import its scan file here.'
+      : `${result.message} Import a compatible Fieldnote scan file to continue.`;
+    elements.scanButton.disabled = true;
+    elements.scanButton.textContent = isIOS ? 'Native LiDAR scanner required' : 'Depth scanner unavailable';
   }
+}
 
-  function svgEl(tag, attributes = {}) {
-    const element = document.createElementNS(NS, tag);
-    Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, value));
-    return element;
-  }
-
-  function colorFor(elevation, min, max) {
-    const t = (elevation - min) / (max - min || 1);
-    const low = [48, 73, 57];
-    const high = [165, 143, 101];
-    const mid = [102, 128, 92];
-    const u = t < 0.55 ? t / 0.55 : (t - 0.55) / 0.45;
-    const from = t < 0.55 ? low : mid;
-    const to = t < 0.55 ? mid : high;
-    return `rgb(${from.map((v, i) => Math.round(v + (to[i] - v) * u)).join(',')})`;
-  }
-
-  function renderMap() {
-    const width = 720;
-    const height = 480;
-    const cellW = width / COLS;
-    const cellH = height / ROWS;
-    const all = terrain.flat();
-    const min = Math.min(...all);
-    const max = Math.max(...all);
-    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    svg.replaceChildren();
-
-    const backdrop = svgEl('rect', { x: 0, y: 0, width, height, fill: '#20372d' });
-    svg.append(backdrop);
-    const cellsGroup = svgEl('g', { 'aria-label': 'Map cells' });
-    for (let row = 0; row < ROWS; row += 1) {
-      for (let x = 0; x < COLS; x += 1) {
-        const y = ROWS - 1 - row;
-        const key = cellId(x, y);
-        const isBlocked = blocked.has(key);
-        const rect = svgEl('rect', {
-          x: x * cellW + 1, y: row * cellH + 1, width: cellW - 2, height: cellH - 2,
-          rx: 1, fill: isBlocked ? '#1b2420' : colorFor(terrain[row][x], min, max),
-          class: `map-cell${isBlocked ? ' blocked' : ''}`, tabindex: '0', role: 'button',
-          'aria-label': `${isBlocked ? 'Blocked cell' : 'Terrain cell'}, coordinate ${formatCoords({ x, y })}; click to ${mode}`
-        });
-        rect.dataset.x = String(x);
-        rect.dataset.y = String(y);
-        rect.addEventListener('click', onCellClick);
-        rect.addEventListener('keydown', event => {
-          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCellClick({ currentTarget: rect }); }
-        });
-        cellsGroup.append(rect);
-        if (isBlocked) {
-          const inset = svgEl('path', { d: `M${x * cellW + 9} ${row * cellH + 9}l12 12m0-12-12 12`, class: 'map-block-x' });
-          cellsGroup.append(inset);
-        }
-      }
-    }
-    svg.append(cellsGroup);
-
-    // Subtle contour lines imply elevation without suggesting a measured real-world surface.
-    const contours = svgEl('g', { 'aria-hidden': 'true' });
-    for (let r = 2; r < ROWS; r += 4) {
-      let d = '';
-      for (let x = 0; x < COLS; x += 1) {
-        const row = ROWS - 1 - r;
-        const offset = Math.sin(x * 0.45 + r) * 11 + Math.cos(x * 0.19 - r) * 6;
-        const px = x * cellW + cellW / 2;
-        const py = r * cellH + cellH / 2 + offset;
-        d += `${x === 0 ? 'M' : 'L'}${px} ${py} `;
-      }
-      contours.append(svgEl('path', { d, class: 'map-contour' }));
-    }
-    svg.append(contours);
-
-    const grid = svgEl('g', { 'aria-hidden': 'true' });
-    for (let x = 1; x < COLS; x += 1) grid.append(svgEl('path', { d: `M${x * cellW} 0V${height}`, class: 'map-gridline' }));
-    for (let y = 1; y < ROWS; y += 1) grid.append(svgEl('path', { d: `M0 ${y * cellH}H${width}`, class: 'map-gridline' }));
-    svg.append(grid);
-
-    const ox = origin.x * cellW + cellW / 2;
-    const oy = (ROWS - 1 - origin.y) * cellH + cellH / 2;
-    const tx = target.x * cellW + cellW / 2;
-    const ty = (ROWS - 1 - target.y) * cellH + cellH / 2;
-    const refs = svgEl('g', { 'aria-label': 'Coordinate reference lines from origin to destination' });
-    refs.append(svgEl('path', { d: `M${ox} ${oy}H${tx}`, class: 'map-reference-line reference-x' }));
-    refs.append(svgEl('path', { d: `M${tx} ${oy}V${ty}`, class: 'map-reference-line reference-y' }));
-    refs.append(svgEl('circle', { cx: tx, cy: oy, r: 3, class: 'reference-corner' }));
-    const point = coords(target);
-    const xLabel = svgEl('text', { x: (ox + tx) / 2, y: oy + (ty < oy ? 15 : -8), class: 'reference-label reference-label-x', 'text-anchor': 'middle' });
-    xLabel.textContent = `ΔX ${point.x} m`;
-    const yLabel = svgEl('text', { x: tx + (tx < ox ? -7 : 7), y: (oy + ty) / 2, class: 'reference-label reference-label-y', 'text-anchor': tx < ox ? 'end' : 'start' });
-    yLabel.textContent = `ΔY ${point.y} m`;
-    refs.append(xLabel, yLabel);
-    svg.append(refs);
-
-    if (route.length > 1) {
-      const pathD = route.map((point, index) => `${index ? 'L' : 'M'}${point.x * cellW + cellW / 2} ${(ROWS - 1 - point.y) * cellH + cellH / 2}`).join(' ');
-      svg.append(svgEl('path', { d: pathD, class: 'map-route', 'aria-label': 'Calculated route' }));
-    }
-    addMarker(origin, 'origin', cellW, cellH);
-    addMarker(target, 'target', cellW, cellH);
-  }
-
-  function addMarker(point, type, cellW, cellH) {
-    const cx = point.x * cellW + cellW / 2;
-    const cy = (ROWS - 1 - point.y) * cellH + cellH / 2;
-    const group = svgEl('g', { 'aria-label': `${type === 'origin' ? 'Origin' : 'Destination'} at ${formatCoords(point)}` });
-    group.append(svgEl('circle', { cx, cy, r: 13, class: 'map-marker-halo' }));
-    group.append(svgEl('circle', { cx, cy, r: 5, class: type === 'origin' ? 'map-marker-origin' : 'map-marker-target' }));
-    const label = svgEl('text', { x: cx + 9, y: cy - 8, class: 'map-label' });
-    label.textContent = type === 'origin' ? 'ORIGIN' : 'DESTINATION';
-    group.append(label);
-    svg.append(group);
-  }
-
-  function onCellClick(event) {
-    const x = Number(event.currentTarget.dataset.x);
-    const y = Number(event.currentTarget.dataset.y);
-    const point = { x, y };
-    if (mode === 'origin') {
-      origin = point;
-      if (blocked.has(cellId(x, y))) blocked.delete(cellId(x, y));
-    } else if (mode === 'target') {
-      target = point;
-      if (blocked.has(cellId(x, y))) blocked.delete(cellId(x, y));
-    } else {
-      if (sameCell(point, origin) || sameCell(point, target)) return;
-      const key = cellId(x, y);
-      if (blocked.has(key)) blocked.delete(key); else blocked.add(key);
-    }
-    calculateRoute();
-  }
-
-  function applyTargetInputs() {
-    const x = Number(targetXInput.value);
-    const y = Number(targetYInput.value);
-    const mapX = origin.x + x;
-    const mapY = origin.y + y;
-    if (!Number.isInteger(x) || !Number.isInteger(y) || mapX < 0 || mapX >= COLS || mapY < 0 || mapY >= ROWS) {
-      inputHint.textContent = 'Use whole-meter coordinates that fall inside the sample map.';
-      inputHint.classList.add('input-error');
-      return;
-    }
-    target = { x: mapX, y: mapY };
-    calculateRoute();
-  }
-
-  document.querySelectorAll('.mode-button').forEach(button => button.addEventListener('click', () => setMode(button.dataset.mode)));
-  document.querySelector('#findRoute').addEventListener('click', calculateRoute);
-  document.querySelector('#resetMap').addEventListener('click', reset);
-  targetXInput.addEventListener('change', applyTargetInputs);
-  targetYInput.addEventListener('change', applyTargetInputs);
-  reset();
-})();
+document.querySelectorAll('.tool-button').forEach(button => button.addEventListener('click', () => setMode(button.dataset.mode)));
+elements.scanButton.addEventListener('click', startScan);
+elements.finishScan.addEventListener('click', async () => { await state.activeScan?.stop(); });
+elements.routeButton.addEventListener('click', calculateRoute);
+elements.exportButton.addEventListener('click', exportScan);
+$('#scanFile').addEventListener('change', async event => {
+  try { await importScan(event.target.files?.[0]); }
+  catch (error) { showRouteError(error.message || 'This scan file could not be read.'); }
+  event.target.value = '';
+});
+function applyTargetInputs() {
+  if (!state.scan || !state.origin) return;
+  const x = Number(elements.targetX.value), y = Number(elements.targetY.value);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const cellX = state.origin.x + Math.round(x / state.scan.cellSize);
+  const cellY = state.origin.y + Math.round(y / state.scan.cellSize);
+  const target = cellAt(cellX, cellY);
+  if (!target?.observed) return showRouteError('That coordinate is not inside an observed scan cell.');
+  state.target = target; state.route = null; updateReadouts(); renderMap();
+}
+elements.targetX.addEventListener('change', applyTargetInputs);
+elements.targetY.addEventListener('change', applyTargetInputs);
+setMode('origin'); renderMap(); checkDevice();

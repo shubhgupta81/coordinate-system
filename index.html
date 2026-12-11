@@ -2,90 +2,106 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101a18">
-  <meta name="description" content="A camera-ready coordinate mapping project prototype for understanding local maps, origins, and route planning.">
-  <title>FIELDNOTE — Local coordinate mapping</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5f2">
+  <meta name="description" content="Create a local XYZ map from supported depth scans, confirm traversable cells, and calculate a mapped route.">
+  <title>Fieldnote — Spatial mapping</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="#top" aria-label="Fieldnote home"><span class="brand-mark">F</span><span>FIELDNOTE <small>SPATIAL LAB</small></span></a>
-    <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#mapper">Mapper</a><a href="#limits">Project limits</a></nav>
-    <a class="header-tag" href="https://github.com/shubhgupta81/coordinate-system">COLLEGE PROJECT <span>↗</span></a>
+  <header class="topbar">
+    <a class="wordmark" href="#top" aria-label="Fieldnote home"><span class="wordmark-icon">F</span><span>FIELDNOTE</span></a>
+    <nav aria-label="Main navigation"><a href="#method">Method</a><a href="#workspace">Mapper</a><a href="#limits">Limits</a></nav>
+    <a class="github-link" href="https://github.com/shubhgupta81/coordinate-system">SOURCE <span>↗</span></a>
   </header>
 
   <main id="top">
     <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow"><span class="live-dot"></span> LOCAL COORDINATE MAPPING · VERSION 1</p>
-        <h1>Know where<br>you are <em>going.</em></h1>
-        <p class="hero-text">A small, local map can turn a place into coordinates. Set a starting point, choose a destination, and see a route across the terrain you mapped.</p>
-        <a class="button button-primary" href="#mapper">Explore the mapper <span>↓</span></a>
-        <p class="hero-note"><span>01</span> Interactive algorithm prototype · no GPS required for this sample map</p>
-      </div>
-      <div class="hero-art" aria-label="Illustration of a local coordinate map and route">
-        <div class="art-topline"><span>LOCAL FRAME / 01</span><span>FIELD STUDY</span></div>
-        <svg class="hero-map" viewBox="0 0 580 410" role="img" aria-labelledby="hero-title hero-desc">
-          <title id="hero-title">Coordinate grid across a mountain landscape</title><desc id="hero-desc">Contour lines and a dotted route connect an origin marker to a destination marker.</desc>
-          <defs><pattern id="heroGrid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#789083" stroke-opacity=".19" stroke-width="1"/></pattern></defs>
-          <rect width="580" height="410" fill="url(#heroGrid)"/>
-          <g fill="none" stroke="#9cb59c" stroke-opacity=".26" stroke-width="1.2"><path d="M-20 285C75 206 126 273 203 207s135-53 200-104 118-35 198-87"/><path d="M-20 313C64 234 133 300 216 234s144-50 207-102 114-38 178-87"/><path d="M-18 342C72 260 145 327 231 260s151-47 214-99 106-41 163-79"/><path d="M9 170c60-37 111-25 151 15s78 39 117 1 76-91 129-75 76 36 125-10"/><path d="M11 141c62-36 114-21 154 22s77 34 112-6 78-87 132-68 77 35 124-14"/><path d="M4 110c72-36 129-18 164 24s81 31 118-11 85-80 140-59 77 31 126-17"/></g>
-          <path d="M110 301C148 286 156 254 196 245s47 19 87 4 42-65 79-79 36 21 69 2 33-51 67-58" fill="none" stroke="#d6ad69" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
-          <g transform="translate(110 301)"><circle r="12" fill="#b6ccaa" fill-opacity=".14"/><circle r="5" fill="#c9d9bf"/><path d="M-18 0H18M0-18V18" stroke="#dce7d4" stroke-width="1"/><text x="-9" y="31" fill="#dce7d4" font-size="11" font-family="monospace">ORIGIN 0,0,0</text></g>
-          <g transform="translate(499 114)"><circle r="14" fill="#df9e62" fill-opacity=".18"/><circle r="5" fill="#edb16f"/><path d="M-20 0H20M0-20V20" stroke="#edb16f" stroke-width="1"/><text x="-14" y="34" fill="#f0c58e" font-size="11" font-family="monospace">TARGET</text></g>
-          <g fill="#a9bba8" font-family="monospace" font-size="10"><text x="520" y="391">+X</text><text x="15" y="20">+Y</text><text x="26" y="381">Z / ELEVATION</text></g>
-        </svg>
-        <div class="art-coords"><span><i class="axis-x">X</i> 12.0 m</span><span><i class="axis-y">Y</i> 18.5 m</span><span><i class="axis-z">Z</i> 4.2 m</span><span class="art-coords-label">SAMPLE POINT</span></div>
-      </div>
-    </section>
-
-    <section class="principle" id="how-it-works">
-      <div class="section-kicker">THE IDEA <span>01 — 03</span></div>
-      <div class="principle-heading"><h2>One place.<br><em>A local frame.</em></h2><p>A coordinate is only useful when we know what it is measured from. This project starts with a chosen origin and measures every other point relative to it.</p></div>
-      <div class="steps">
-        <article><span class="step-no">01 / SET AN ORIGIN</span><div class="step-icon origin-icon">⊙</div><h3>Choose your zero</h3><p>Mark a starting point as <strong>(0, 0, 0)</strong>. The scan’s starting direction defines which way the axes point.</p></article>
-        <article><span class="step-no">02 / MAP THE SPACE</span><div class="step-icon map-icon">⌗</div><h3>Give places values</h3><p><strong>X</strong> measures right, <strong>Y</strong> measures forward, and <strong>Z</strong> measures height, all in meters from the origin.</p></article>
-        <article><span class="step-no">03 / PLAN A ROUTE</span><div class="step-icon route-icon">⌁</div><h3>Find a way through</h3><p>A grid search avoids blocked cells and finds a short route through the area represented by the map.</p></article>
-      </div>
-    </section>
-
-    <section class="mapper-section" id="mapper">
-      <div class="section-kicker">INTERACTIVE FIELD STUDY <span>PROTOTYPE MAP / 01</span></div>
-      <div class="mapper-head"><div><h2>Try a mapped area</h2><p>This sample map is editable. Pick points, add obstacles, and inspect the route calculation.</p></div><div class="prototype-badge"><span class="live-dot"></span> SIMULATED TERRAIN</div></div>
-      <div class="mapper-layout">
-        <div class="map-panel">
-          <div class="map-toolbar"><div class="toolbar-label"><span class="map-dot"></span> RIDGE SAMPLE <span class="toolbar-sep">/</span> 24 × 16 CELLS</div><button class="text-button" id="resetMap">Reset sample ↺</button></div>
-          <div class="map-viewport"><svg id="mapSvg" class="map-svg" role="img" aria-label="Editable sample terrain grid. Select a tool and click a cell to edit the map."></svg></div>
-          <div class="map-legend"><span><i class="legend-origin"></i>Origin</span><span><i class="legend-target"></i>Destination</span><span><i class="legend-route"></i>Route</span><span><i class="legend-reference"></i>X/Y reference</span><span><i class="legend-obstacle"></i>Blocked</span><span class="elev-legend">LOW <b></b> HIGH ELEVATION</span></div>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> LOCAL SPATIAL MAPPING</p>
+          <h1>Build a map<br>from <em>where you stand.</em></h1>
+          <p class="hero-lede">Scan a small area with a supported depth device. Choose your origin. Map places to local coordinates and plan a route through cells you’ve confirmed as traversable.</p>
+          <a class="hero-cta" href="#workspace">Open the mapper <span>↓</span></a>
+          <p class="hero-footnote">Coordinates are local to your scan. No GPS position is required.</p>
         </div>
-        <aside class="control-panel">
-          <div class="panel-heading"><span>ROUTE PLANNER</span><span class="panel-index">02 / 03</span></div>
-          <label class="field-label" for="editMode">MAP EDIT TOOL</label>
-          <div class="mode-switch" role="group" aria-label="Map editing tool">
-            <button class="mode-button selected" data-mode="origin" aria-pressed="true"><span>1</span> Origin</button>
-            <button class="mode-button" data-mode="target" aria-pressed="false"><span>2</span> Destination</button>
-            <button class="mode-button" data-mode="obstacle" aria-pressed="false">＋ Obstacle</button>
+        <div class="hero-visual" aria-label="Illustration of a depth scan and a local coordinate frame">
+          <div class="visual-label"><span>LOCAL FRAME</span><span>XYZ / METERS</span></div>
+          <svg viewBox="0 0 550 380" role="img" aria-labelledby="frameTitle frameDesc">
+            <title id="frameTitle">An origin and route inside a local map</title><desc id="frameDesc">A measured route links an origin to a selected point over terrain contour lines, with X, Y, and Z axes.</desc>
+            <defs><pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#6a8878" stroke-opacity=".19"/></pattern></defs>
+            <rect width="550" height="380" fill="url(#grid)"/>
+            <g fill="none" stroke="#9bb8a4" stroke-opacity=".24" stroke-width="1.2"><path d="M-20 279c82-76 121-10 188-72s110-56 166-108 111-37 240-122"/><path d="M-18 309c79-75 125-7 194-70s117-55 175-107 110-39 218-112"/><path d="M-13 340c81-73 132-2 201-66s124-51 183-103 108-42 204-104"/><path d="M25 150c59-42 102-21 141 21s72 41 104 5 74-90 119-66 70 28 118-18"/><path d="M18 120c67-44 110-18 151 23s75 36 109-6 79-86 126-57 69 25 122-25"/></g>
+            <path d="M100 291 185 254 255 245 321 194 379 166 436 106" fill="none" stroke="#c7a36a" stroke-width="2.5" stroke-dasharray="2 8" stroke-linecap="round"/>
+            <circle cx="100" cy="291" r="13" fill="#afc8ad" fill-opacity=".2"/><circle cx="100" cy="291" r="4.5" fill="#d4e4d3"/>
+            <circle cx="436" cy="106" r="13" fill="#d7a46d" fill-opacity=".2"/><circle cx="436" cy="106" r="4.5" fill="#e3b77f"/>
+            <g fill="#e2e9dd" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="11"><text x="78" y="321">ORIGIN · 0, 0, 0</text><text x="405" y="135">TARGET</text></g>
+            <g fill="#aabeae" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="10"><text x="501" y="355">+X</text><text x="20" y="20">+Y</text><text x="24" y="360">Z · ELEVATION</text></g>
+          </svg>
+          <div class="visual-foot"><span>01 / SCAN</span><span>02 / SET ORIGIN</span><span>03 / FIND ROUTE</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="method section" id="method">
+      <div class="section-head"><p class="eyebrow">A LOCAL COORDINATE FRAME</p><span>01 — 03</span></div>
+      <div class="method-intro"><h2>Three axes.<br><em>One shared reference.</em></h2><p>Every point is measured from the origin you select. The scan’s starting heading defines forward, so coordinate values describe the scanned area—not a global location.</p></div>
+      <div class="axis-cards">
+        <article><span class="axis-chip x-chip">X</span><h3>Right</h3><p>Horizontal distance to the right of your origin, in meters.</p></article>
+        <article><span class="axis-chip y-chip">Y</span><h3>Forward</h3><p>Distance ahead in the direction you faced when the scan began.</p></article>
+        <article><span class="axis-chip z-chip">Z</span><h3>Up</h3><p>Height relative to the selected origin’s elevation.</p></article>
+      </div>
+    </section>
+
+    <section class="mapper section" id="workspace">
+      <div class="section-head"><p class="eyebrow">FIELDNOTE MAPPER</p><span id="sessionLabel">NO SCAN LOADED</span></div>
+      <div class="mapper-intro"><div><h2>Map a place</h2><p>Use real depth data, confirm walkable cells, then calculate a route.</p></div><span class="privacy-mark"><span></span> ON-DEVICE PROCESSING</span></div>
+      <div class="workspace">
+        <div class="map-column">
+          <div class="map-card">
+            <div class="map-card-head"><div><strong id="mapTitle">Your scan map</strong><span id="mapMeta">No scan loaded</span></div><button id="exportScan" class="quiet-button" disabled>Export map ↓</button></div>
+            <div class="map-stage" id="mapStage">
+              <svg id="mapSvg" viewBox="0 0 720 480" role="img" aria-label="Your mapped cells and route will appear here"></svg>
+              <div class="map-empty" id="emptyState"><span class="empty-icon">⌖</span><strong>Your map will appear here</strong><p>Start a supported depth scan or import an exported scan file.</p></div>
+            </div>
+            <div class="map-legend"><span><i class="legend-origin"></i>Origin</span><span><i class="legend-target"></i>Destination</span><span><i class="legend-route"></i>Route</span><span><i class="legend-reference"></i>Coordinate references</span><span><i class="legend-blocked"></i>Unknown / blocked</span></div>
           </div>
-          <p class="mode-hint" id="modeHint">Click a grid cell to set the origin.</p>
-          <div class="coordinate-card"><div class="coordinate-card-title"><span>ORIGIN</span><span class="status-check">✓ SET</span></div><div class="coordinate-value" id="originValue">(0, 0, 0) <small>m</small></div><div class="coordinate-card-title target-title"><span>DESTINATION</span><span class="status-target">● TARGET</span></div><div class="coordinate-value" id="targetValue">(18, 12, 3) <small>m</small></div><div class="target-entry"><label>X <input id="targetX" type="number" step="1" aria-label="Destination X coordinate in meters"></label><label>Y <input id="targetY" type="number" step="1" aria-label="Destination Y coordinate in meters"></label><span>m</span></div><p class="input-hint" id="inputHint">Enter map coordinates in meters, or select a cell.</p></div>
-          <button class="button button-route" id="findRoute">Calculate route <span>↗</span></button>
-          <div class="route-result" id="routeResult" aria-live="polite"><div class="result-mark">↗</div><div><strong>Route ready</strong><p>Select a destination to see its route.</p></div></div>
-          <div class="route-metrics" aria-label="Route measurements"><div><span>ROUTE</span><strong id="routeMeters">—</strong></div><div><span>HEIGHT Δ</span><strong id="heightDelta">—</strong></div><div><span>GRID STEPS</span><strong id="gridSteps">—</strong></div></div>
-          <div class="next-step" id="nextStep"><span class="next-label">FIRST MOVE FROM ORIGIN</span><strong id="moveDirection">+X / +Y</strong><span id="moveDistance">Waypoint guidance is illustrative</span></div>
-          <p class="planner-footnote">The route follows this sample grid and avoids marked cells. It is not live navigation.</p>
+          <div class="map-tip"><span>ⓘ</span><p>Unknown cells stay blocked. Confirm only cells you can identify as walkable; a depth scan alone cannot prove that a surface is safe.</p></div>
+        </div>
+        <aside class="planner-card">
+          <div class="planner-title"><div><span class="eyebrow">ROUTE PLANNER</span><strong>Set up a route</strong></div><span class="planner-step">02 / 03</span></div>
+          <div class="scan-status" id="scanStatus" aria-live="polite"><span class="status-icon">···</span><div><strong id="sensorTitle">Checking this device</strong><p id="sensorDescription">Depth-sensing support is detected in your browser.</p></div></div>
+          <button class="primary-button" id="scanButton" disabled>Checking scanner… <span>↗</span></button>
+          <label class="import-button" for="scanFile">Import a scan file <span>↑</span></label>
+          <input id="scanFile" type="file" accept="application/json,.json" hidden>
+          <p class="privacy-note">Scan data stays on this device. Camera access begins only after you start scanning.</p>
+          <div class="divider"><span>MAP & ROUTE</span></div>
+          <div class="tool-row" role="group" aria-label="Map editing tool">
+            <button class="tool-button active" data-mode="origin" aria-pressed="true">1 · Origin</button>
+            <button class="tool-button" data-mode="target" aria-pressed="false">2 · Destination</button>
+            <button class="tool-button" data-mode="walkable" aria-pressed="false">Walkable</button>
+            <button class="tool-button" data-mode="blocked" aria-pressed="false">Blocked</button>
+          </div>
+          <p class="tool-hint" id="toolHint">Tap an observed cell in the map to set the origin.</p>
+          <div class="coordinate-summary"><div><span>ORIGIN</span><strong id="originReadout">—</strong></div><div><span>DESTINATION</span><strong id="targetReadout">—</strong></div></div>
+          <div class="coordinate-inputs"><label>X <input id="targetX" type="number" step="0.5" placeholder="—" aria-label="Destination X in meters"></label><label>Y <input id="targetY" type="number" step="0.5" placeholder="—" aria-label="Destination Y in meters"></label><span>m</span></div>
+          <button class="secondary-button" id="routeButton" disabled>Calculate route <span>↗</span></button>
+          <div class="route-output" id="routeOutput" aria-live="polite"><strong>No route yet</strong><p>Load a scan and choose a destination.</p></div>
+          <div class="metric-row"><div><span>DISTANCE</span><strong id="distanceValue">—</strong></div><div><span>HEIGHT CHANGE</span><strong id="heightValue">—</strong></div><div><span>WAYPOINTS</span><strong id="waypointValue">—</strong></div></div>
         </aside>
       </div>
-      <div class="algorithm-strip"><div><span class="algorithm-number">A*</span><span><strong>A-star grid search</strong><small>Uses a 3D-aware path cost over this 2D sample grid</small></span></div><div><span class="algorithm-number">m</span><span><strong>Local metric coordinates</strong><small>X right · Y forward · Z elevation above origin</small></span></div><div><span class="algorithm-number">↗</span><span><strong>Obstacle-aware route</strong><small>Only traversable mapped cells are considered</small></span></div></div>
+      <div class="scan-guidance"><div class="guidance-icon">01</div><div><strong>Scan slowly and overlap your view</strong><p>Keep the device steady and sweep the area from several angles. Scanning range and tracking quality depend on the device, lighting, surfaces, and browser.</p></div><div class="guidance-icon">02</div><div><strong>Review before routing</strong><p>Mark only observed, walkable cells. Unknown space is excluded from route planning.</p></div></div>
     </section>
 
-    <section class="limits" id="limits">
-      <div class="section-kicker">SCOPE & FIELD LIMITS <span>READ BEFORE USE</span></div>
-      <div class="limits-grid"><div><h2>Prototype today.<br><em>Field work later.</em></h2></div><div class="limit-copy"><p>This version uses a hand-editable sample grid. It does not scan with the camera, read LiDAR, track your real position, or guide a person outdoors. A normal iPhone browser cannot reliably access LiDAR depth; that would require an ARKit-based native app or another supported integration.</p><p>Mountain terrain needs much larger maps, slope and surface data, device testing, and field validation. A calculated shortest path is not automatically a safe path. Do not use this prototype for real-world navigation.</p><div class="future-note"><span class="future-mark">↗</span><span><strong>Future direction</strong><small>Device depth scanning and object recognition are later phases, outside this first version.</small></span></div></div></div>
+    <section class="limits section" id="limits">
+      <div class="section-head"><p class="eyebrow">IMPORTANT LIMITS</p><span>READ BEFORE USE</span></div>
+      <div class="limits-content"><h2>A route through a scan<br>is <em>not a safety guarantee.</em></h2><div><p>This project is for learning and controlled evaluation. A phone scan can be sparse, drift over distance, miss soft or reflective surfaces, and may not show hazards outside the camera view. It cannot replace a topographic map, trained guide, or field judgement.</p><p>GitHub Pages can host the website. iPhone depth access requires a native ARKit app on a LiDAR-capable device; iPhone Safari does not expose that data to ordinary websites. Compatible Android browsers may provide WebXR depth sensing. Unsupported devices will be told clearly.</p><a href="https://developer.apple.com/documentation/arkit/arconfiguration/framesemantics-swift.struct/scenedepth">Apple ARKit depth docs ↗</a><a href="https://developer.mozilla.org/en-US/docs/Web/API/XRDepthInformation">WebXR depth docs ↗</a></div></div>
     </section>
   </main>
 
-  <footer><a class="brand footer-brand" href="#top"><span class="brand-mark">F</span><span>FIELDNOTE <small>SPATIAL LAB</small></span></a><span>COORDINATE MAPPING / STUDENT PROJECT</span><a href="https://github.com/shubhgupta81/coordinate-system">VIEW SOURCE ↗</a></footer>
-  <script src="./app.js"></script>
+  <footer><a class="wordmark" href="#top"><span class="wordmark-icon">F</span><span>FIELDNOTE</span></a><span>LOCAL COORDINATE MAPPING · STUDENT PROJECT</span><a href="https://github.com/shubhgupta81/coordinate-system">VIEW SOURCE ↗</a></footer>
+  <div class="xr-overlay" id="xrOverlay" hidden><div><span class="xr-live-dot"></span><strong>Depth scan active</strong><p id="xrStatus">Move slowly to map surrounding cells.</p></div><button id="finishScan" class="xr-finish">Finish scan</button></div>
+  <canvas id="xrCanvas" hidden></canvas>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
