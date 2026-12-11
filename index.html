@@ -57,20 +57,21 @@
         <div class="map-panel">
           <div class="map-toolbar"><div class="toolbar-label"><span class="map-dot"></span> RIDGE SAMPLE <span class="toolbar-sep">/</span> 24 × 16 CELLS</div><button class="text-button" id="resetMap">Reset sample ↺</button></div>
           <div class="map-viewport"><svg id="mapSvg" class="map-svg" role="img" aria-label="Editable sample terrain grid. Select a tool and click a cell to edit the map."></svg></div>
-          <div class="map-legend"><span><i class="legend-origin"></i>Origin</span><span><i class="legend-target"></i>Destination</span><span><i class="legend-route"></i>Route</span><span><i class="legend-obstacle"></i>Blocked</span><span class="elev-legend">LOW <b></b> HIGH ELEVATION</span></div>
+          <div class="map-legend"><span><i class="legend-origin"></i>Origin</span><span><i class="legend-target"></i>Destination</span><span><i class="legend-route"></i>Route</span><span><i class="legend-reference"></i>X/Y reference</span><span><i class="legend-obstacle"></i>Blocked</span><span class="elev-legend">LOW <b></b> HIGH ELEVATION</span></div>
         </div>
         <aside class="control-panel">
           <div class="panel-heading"><span>ROUTE PLANNER</span><span class="panel-index">02 / 03</span></div>
           <label class="field-label" for="editMode">MAP EDIT TOOL</label>
           <div class="mode-switch" role="group" aria-label="Map editing tool">
-            <button class="mode-button selected" data-mode="origin" aria-pressed="true">Set origin</button>
-            <button class="mode-button" data-mode="target" aria-pressed="false">Set target</button>
-            <button class="mode-button" data-mode="obstacle" aria-pressed="false">Add obstacle</button>
+            <button class="mode-button selected" data-mode="origin" aria-pressed="true"><span>1</span> Origin</button>
+            <button class="mode-button" data-mode="target" aria-pressed="false"><span>2</span> Destination</button>
+            <button class="mode-button" data-mode="obstacle" aria-pressed="false">＋ Obstacle</button>
           </div>
           <p class="mode-hint" id="modeHint">Click a grid cell to set the origin.</p>
           <div class="coordinate-card"><div class="coordinate-card-title"><span>ORIGIN</span><span class="status-check">✓ SET</span></div><div class="coordinate-value" id="originValue">(0, 0, 0) <small>m</small></div><div class="coordinate-card-title target-title"><span>DESTINATION</span><span class="status-target">● TARGET</span></div><div class="coordinate-value" id="targetValue">(18, 12, 3) <small>m</small></div><div class="target-entry"><label>X <input id="targetX" type="number" step="1" aria-label="Destination X coordinate in meters"></label><label>Y <input id="targetY" type="number" step="1" aria-label="Destination Y coordinate in meters"></label><span>m</span></div><p class="input-hint" id="inputHint">Enter map coordinates in meters, or select a cell.</p></div>
-          <button class="button button-route" id="findRoute">Calculate shortest route <span>↗</span></button>
-          <div class="route-result" id="routeResult" aria-live="polite"><div class="result-mark">↗</div><div><strong>Route ready to calculate</strong><p>Select a destination, then calculate a route.</p></div></div>
+          <button class="button button-route" id="findRoute">Calculate route <span>↗</span></button>
+          <div class="route-result" id="routeResult" aria-live="polite"><div class="result-mark">↗</div><div><strong>Route ready</strong><p>Select a destination to see its route.</p></div></div>
+          <div class="route-metrics" aria-label="Route measurements"><div><span>ROUTE</span><strong id="routeMeters">—</strong></div><div><span>HEIGHT Δ</span><strong id="heightDelta">—</strong></div><div><span>GRID STEPS</span><strong id="gridSteps">—</strong></div></div>
           <div class="next-step" id="nextStep"><span class="next-label">FIRST MOVE FROM ORIGIN</span><strong id="moveDirection">+X / +Y</strong><span id="moveDistance">Waypoint guidance is illustrative</span></div>
           <p class="planner-footnote">The route follows this sample grid and avoids marked cells. It is not live navigation.</p>
         </aside>
