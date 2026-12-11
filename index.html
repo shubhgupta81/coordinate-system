@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a18">
+  <meta name="description" content="A camera-ready coordinate mapping project prototype for understanding local maps, origins, and route planning.">
+  <title>FIELDNOTE — Local coordinate mapping</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Fieldnote home"><span class="brand-mark">F</span><span>FIELDNOTE <small>SPATIAL LAB</small></span></a>
+    <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#mapper">Mapper</a><a href="#limits">Project limits</a></nav>
+    <a class="header-tag" href="https://github.com/shubhgupta81/coordinate-system">COLLEGE PROJECT <span>↗</span></a>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="live-dot"></span> LOCAL COORDINATE MAPPING · VERSION 1</p>
+        <h1>Know where<br>you are <em>going.</em></h1>
+        <p class="hero-text">A small, local map can turn a place into coordinates. Set a starting point, choose a destination, and see a route across the terrain you mapped.</p>
+        <a class="button button-primary" href="#mapper">Explore the mapper <span>↓</span></a>
+        <p class="hero-note"><span>01</span> Interactive algorithm prototype · no GPS required for this sample map</p>
+      </div>
+      <div class="hero-art" aria-label="Illustration of a local coordinate map and route">
+        <div class="art-topline"><span>LOCAL FRAME / 01</span><span>FIELD STUDY</span></div>
+        <svg class="hero-map" viewBox="0 0 580 410" role="img" aria-labelledby="hero-title hero-desc">
+          <title id="hero-title">Coordinate grid across a mountain landscape</title><desc id="hero-desc">Contour lines and a dotted route connect an origin marker to a destination marker.</desc>
+          <defs><pattern id="heroGrid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#789083" stroke-opacity=".19" stroke-width="1"/></pattern></defs>
+          <rect width="580" height="410" fill="url(#heroGrid)"/>
+          <g fill="none" stroke="#9cb59c" stroke-opacity=".26" stroke-width="1.2"><path d="M-20 285C75 206 126 273 203 207s135-53 200-104 118-35 198-87"/><path d="M-20 313C64 234 133 300 216 234s144-50 207-102 114-38 178-87"/><path d="M-18 342C72 260 145 327 231 260s151-47 214-99 106-41 163-79"/><path d="M9 170c60-37 111-25 151 15s78 39 117 1 76-91 129-75 76 36 125-10"/><path d="M11 141c62-36 114-21 154 22s77 34 112-6 78-87 132-68 77 35 124-14"/><path d="M4 110c72-36 129-18 164 24s81 31 118-11 85-80 140-59 77 31 126-17"/></g>
+          <path d="M110 301C148 286 156 254 196 245s47 19 87 4 42-65 79-79 36 21 69 2 33-51 67-58" fill="none" stroke="#d6ad69" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
+          <g transform="translate(110 301)"><circle r="12" fill="#b6ccaa" fill-opacity=".14"/><circle r="5" fill="#c9d9bf"/><path d="M-18 0H18M0-18V18" stroke="#dce7d4" stroke-width="1"/><text x="-9" y="31" fill="#dce7d4" font-size="11" font-family="monospace">ORIGIN 0,0,0</text></g>
+          <g transform="translate(499 114)"><circle r="14" fill="#df9e62" fill-opacity=".18"/><circle r="5" fill="#edb16f"/><path d="M-20 0H20M0-20V20" stroke="#edb16f" stroke-width="1"/><text x="-14" y="34" fill="#f0c58e" font-size="11" font-family="monospace">TARGET</text></g>
+          <g fill="#a9bba8" font-family="monospace" font-size="10"><text x="520" y="391">+X</text><text x="15" y="20">+Y</text><text x="26" y="381">Z / ELEVATION</text></g>
+        </svg>
+        <div class="art-coords"><span><i class="axis-x">X</i> 12.0 m</span><span><i class="axis-y">Y</i> 18.5 m</span><span><i class="axis-z">Z</i> 4.2 m</span><span class="art-coords-label">SAMPLE POINT</span></div>
+      </div>
+    </section>
+
+    <section class="principle" id="how-it-works">
+      <div class="section-kicker">THE IDEA <span>01 — 03</span></div>
+      <div class="principle-heading"><h2>One place.<br><em>A local frame.</em></h2><p>A coordinate is only useful when we know what it is measured from. This project starts with a chosen origin and measures every other point relative to it.</p></div>
+      <div class="steps">
+        <article><span class="step-no">01 / SET AN ORIGIN</span><div class="step-icon origin-icon">⊙</div><h3>Choose your zero</h3><p>Mark a starting point as <strong>(0, 0, 0)</strong>. The scan’s starting direction defines which way the axes point.</p></article>
+        <article><span class="step-no">02 / MAP THE SPACE</span><div class="step-icon map-icon">⌗</div><h3>Give places values</h3><p><strong>X</strong> measures right, <strong>Y</strong> measures forward, and <strong>Z</strong> measures height, all in meters from the origin.</p></article>
+        <article><span class="step-no">03 / PLAN A ROUTE</span><div class="step-icon route-icon">⌁</div><h3>Find a way through</h3><p>A grid search avoids blocked cells and finds a short route through the area represented by the map.</p></article>
+      </div>
+    </section>
+
+    <section class="mapper-section" id="mapper">
+      <div class="section-kicker">INTERACTIVE FIELD STUDY <span>PROTOTYPE MAP / 01</span></div>
+      <div class="mapper-head"><div><h2>Try a mapped area</h2><p>This sample map is editable. Pick points, add obstacles, and inspect the route calculation.</p></div><div class="prototype-badge"><span class="live-dot"></span> SIMULATED TERRAIN</div></div>
+      <div class="mapper-layout">
+        <div class="map-panel">
+          <div class="map-toolbar"><div class="toolbar-label"><span class="map-dot"></span> RIDGE SAMPLE <span class="toolbar-sep">/</span> 24 × 16 CELLS</div><button class="text-button" id="resetMap">Reset sample ↺</button></div>
+          <div class="map-viewport"><svg id="mapSvg" class="map-svg" role="img" aria-label="Editable sample terrain grid. Select a tool and click a cell to edit the map."></svg></div>
+          <div class="map-legend"><span><i class="legend-origin"></i>Origin</span><span><i class="legend-target"></i>Destination</span><span><i class="legend-route"></i>Route</span><span><i class="legend-obstacle"></i>Blocked</span><span class="elev-legend">LOW <b></b> HIGH ELEVATION</span></div>
+        </div>
+        <aside class="control-panel">
+          <div class="panel-heading"><span>ROUTE PLANNER</span><span class="panel-index">02 / 03</span></div>
+          <label class="field-label" for="editMode">MAP EDIT TOOL</label>
+          <div class="mode-switch" role="group" aria-label="Map editing tool">
+            <button class="mode-button selected" data-mode="origin" aria-pressed="true">Set origin</button>
+            <button class="mode-button" data-mode="target" aria-pressed="false">Set target</button>
+            <button class="mode-button" data-mode="obstacle" aria-pressed="false">Add obstacle</button>
+          </div>
+          <p class="mode-hint" id="modeHint">Click a grid cell to set the origin.</p>
+          <div class="coordinate-card"><div class="coordinate-card-title"><span>ORIGIN</span><span class="status-check">✓ SET</span></div><div class="coordinate-value" id="originValue">(0, 0, 0) <small>m</small></div><div class="coordinate-card-title target-title"><span>DESTINATION</span><span class="status-target">● TARGET</span></div><div class="coordinate-value" id="targetValue">(18, 12, 3) <small>m</small></div></div>
+          <button class="button button-route" id="findRoute">Calculate shortest route <span>↗</span></button>
+          <div class="route-result" id="routeResult" aria-live="polite"><div class="result-mark">↗</div><div><strong>Route ready to calculate</strong><p>Select a destination, then calculate a route.</p></div></div>
+          <div class="next-step" id="nextStep"><span class="next-label">FIRST MOVE FROM ORIGIN</span><strong id="moveDirection">+X / +Y</strong><span id="moveDistance">Waypoint guidance is illustrative</span></div>
+          <p class="planner-footnote">The route follows this sample grid and avoids marked cells. It is not live navigation.</p>
+        </aside>
+      </div>
+      <div class="algorithm-strip"><div><span class="algorithm-number">A*</span><span><strong>A-star grid search</strong><small>Uses a 3D-aware path cost over this 2D sample grid</small></span></div><div><span class="algorithm-number">m</span><span><strong>Local metric coordinates</strong><small>X right · Y forward · Z elevation above origin</small></span></div><div><span class="algorithm-number">↗</span><span><strong>Obstacle-aware route</strong><small>Only traversable mapped cells are considered</small></span></div></div>
+    </section>
+
+    <section class="limits" id="limits">
+      <div class="section-kicker">SCOPE & FIELD LIMITS <span>READ BEFORE USE</span></div>
+      <div class="limits-grid"><div><h2>Prototype today.<br><em>Field work later.</em></h2></div><div class="limit-copy"><p>This version uses a hand-editable sample grid. It does not scan with the camera, read LiDAR, track your real position, or guide a person outdoors. A normal iPhone browser cannot reliably access LiDAR depth; that would require an ARKit-based native app or another supported integration.</p><p>Mountain terrain needs much larger maps, slope and surface data, device testing, and field validation. A calculated shortest path is not automatically a safe path. Do not use this prototype for real-world navigation.</p><div class="future-note"><span class="future-mark">↗</span><span><strong>Future direction</strong><small>Device depth scanning and object recognition are later phases, outside this first version.</small></span></div></div></div>
+    </section>
+  </main>
+
+  <footer><a class="brand footer-brand" href="#top"><span class="brand-mark">F</span><span>FIELDNOTE <small>SPATIAL LAB</small></span></a><span>COORDINATE MAPPING / STUDENT PROJECT</span><a href="https://github.com/shubhgupta81/coordinate-system">VIEW SOURCE ↗</a></footer>
+  <script src="./app.js"></script>
+</body>
+</html>
