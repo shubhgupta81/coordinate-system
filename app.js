@@ -7,6 +7,9 @@
   const svg = document.querySelector('#mapSvg');
   const originValue = document.querySelector('#originValue');
   const targetValue = document.querySelector('#targetValue');
+  const targetXInput = document.querySelector('#targetX');
+  const targetYInput = document.querySelector('#targetY');
+  const inputHint = document.querySelector('#inputHint');
   const routeResult = document.querySelector('#routeResult');
   const modeHint = document.querySelector('#modeHint');
   const moveDirection = document.querySelector('#moveDirection');
@@ -147,6 +150,11 @@
   function updateReadout() {
     originValue.innerHTML = `${formatCoords(origin)} <small>m</small>`;
     targetValue.innerHTML = `${formatCoords(target)} <small>m</small>`;
+    const targetCoords = coords(target);
+    targetXInput.value = String(targetCoords.x);
+    targetYInput.value = String(targetCoords.y);
+    inputHint.textContent = `Enter whole meters within this ${COLS} × ${ROWS} m sample map, or select a cell.`;
+    inputHint.classList.remove('input-error');
     routeResult.classList.toggle('error', route.length === 0);
     if (!route.length) {
       routeResult.innerHTML = '<div class="result-mark">!</div><div><strong>No traversable route</strong><p>Choose another destination or remove an obstacle.</p></div>';
@@ -282,8 +290,24 @@
     calculateRoute();
   }
 
+  function applyTargetInputs() {
+    const x = Number(targetXInput.value);
+    const y = Number(targetYInput.value);
+    const mapX = origin.x + x;
+    const mapY = origin.y + y;
+    if (!Number.isInteger(x) || !Number.isInteger(y) || mapX < 0 || mapX >= COLS || mapY < 0 || mapY >= ROWS) {
+      inputHint.textContent = 'Use whole-meter coordinates that fall inside the sample map.';
+      inputHint.classList.add('input-error');
+      return;
+    }
+    target = { x: mapX, y: mapY };
+    calculateRoute();
+  }
+
   document.querySelectorAll('.mode-button').forEach(button => button.addEventListener('click', () => setMode(button.dataset.mode)));
   document.querySelector('#findRoute').addEventListener('click', calculateRoute);
   document.querySelector('#resetMap').addEventListener('click', reset);
+  targetXInput.addEventListener('change', applyTargetInputs);
+  targetYInput.addEventListener('change', applyTargetInputs);
   reset();
 })();
