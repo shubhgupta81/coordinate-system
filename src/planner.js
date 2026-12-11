@@ -4,7 +4,7 @@ export const DEFAULT_MAX_SLOPE_DEG = 35;
 export function validateScan(scan) {
   if (!scan || scan.schema !== SCAN_SCHEMA || scan.units !== 'm') throw new Error('Unsupported scan file. Expected Fieldnote scan v1 in meters.');
   if (scan.frame?.x !== 'right' || scan.frame?.y !== 'forward' || scan.frame?.z !== 'up') throw new Error('Scan coordinate frame must be X right, Y forward, Z up.');
-  if (!Number.isInteger(scan.width) || !Number.isInteger(scan.height) || scan.width < 2 || scan.height < 2 || scan.width * scan.height > 250_000) throw new Error('Scan dimensions are invalid or too large.');
+  if (!Number.isInteger(scan.width) || !Number.isInteger(scan.height) || scan.width < 1 || scan.height < 1 || scan.width * scan.height > 250_000) throw new Error('Scan dimensions are invalid or too large.');
   if (!Number.isFinite(scan.cellSize) || scan.cellSize < 0.05 || scan.cellSize > 10) throw new Error('Scan cell size must be between 0.05 m and 10 m.');
   if (!scan.origin || ![scan.origin.x, scan.origin.y, scan.origin.z].every(Number.isFinite)) throw new Error('Scan origin is missing or invalid.');
   if (!Array.isArray(scan.cells) || scan.cells.length === 0 || scan.cells.length > scan.width * scan.height) throw new Error('Scan must contain at least one valid mapped cell.');

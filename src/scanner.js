@@ -154,13 +154,14 @@ export async function startDepthScan({ onStatus = () => {}, overlayRoot } = {}) 
   session.requestAnimationFrame(onFrame);
   return {
     finished,
+    snapshot() { return { points: points.map(point => ({ ...point })), depthFrames }; },
     async stop() { try { await session.end(); } catch { finish(); } return finished; },
     get pointCount() { return points.length; }
   };
 }
 
-export function scanPointsToGrid(points, cellSize = 0.5) {
-  if (!Array.isArray(points) || points.length < 12) throw new Error('The scan is too sparse to build a map. Move slowly and capture more views.');
+export function scanPointsToGrid(points, cellSize = 0.5, { allowPartial = false } = {}) {
+  if (!Array.isArray(points) || points.length < (allowPartial ? 1 : 12)) throw new Error(allowPartial ? 'Capture at least one valid depth point before saving this section.' : 'The scan is too sparse to build a map. Move slowly and capture more views.');
   const buckets = new Map();
   for (const point of points) {
     if (![point.x, point.y, point.z].every(Number.isFinite)) continue;
@@ -171,12 +172,12 @@ export function scanPointsToGrid(points, cellSize = 0.5) {
     bucket.zs.push(point.z);
     buckets.set(key, bucket);
   }
-  if (buckets.size < 4) throw new Error('The scan covers too few map cells. Sweep a wider area.');
+  if (buckets.size < (allowPartial ? 1 : 4)) throw new Error('The scan does not contain enough valid depth points.');
   const minX = Math.min(...[...buckets.values()].map(bucket => bucket.x));
   const minY = Math.min(...[...buckets.values()].map(bucket => bucket.y));
   const maxX = Math.max(...[...buckets.values()].map(bucket => bucket.x));
   const maxY = Math.max(...[...buckets.values()].map(bucket => bucket.y));
-  if (maxX - minX < 1 || maxY - minY < 1) throw new Error('The scan needs coverage in both the X and Y directions. Sweep across the area, not in place.');
+  if (!allowPartial && (maxX - minX < 1 || maxY - minY < 1)) throw new Error('The scan needs coverage in both the X and Y directions. Sweep across the area, not in place.');
   const cells = [...buckets.values()].map(bucket => {
     const elevations = bucket.zs.sort((a, b) => a - b);
     const z = elevations[Math.floor(elevations.length / 2)];
@@ -185,6 +186,6 @@ export function scanPointsToGrid(points, cellSize = 0.5) {
   return {
     schema: 'fieldnote.scan.v1', units: 'm', frame: { x: 'right', y: 'forward', z: 'up' }, cellSize,
     origin: { x: minX * cellSize, y: minY * cellSize, z: 0 }, width: maxX - minX + 1, height: maxY - minY + 1,
-    cells, metadata: { source: 'webxr-depth', pointCount: points.length, depthViews: undefined }
+    cells, metadata: { source: 'webxr-depth', pointCount: points.length, partial: allowPartial }
   };
 }

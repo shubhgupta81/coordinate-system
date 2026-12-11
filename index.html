@@ -4,134 +4,138 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Build a local XYZ map from a supported live depth scan, set an origin, and preview a route across your mapped area.">
-  <title>Coordinate — Local mapping</title>
+  <meta name="description" content="Save a depth scan or build a measured camera trail, then preview a route on your local map.">
+  <title>Coordinate — Make a local map</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="wordmark" href="#top" aria-label="Coordinate home"><span class="wordmark-icon" aria-hidden="true">⌖</span><span>COORDINATE</span></a>
-    <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#mapper">Open mapper</a><a href="#limits">Limits</a></nav>
+    <a class="wordmark" href="#top" aria-label="Coordinate home"><span class="wordmark-mark" aria-hidden="true">⌖</span><span>COORDINATE</span></a>
+    <nav aria-label="Main navigation"><a href="#mapper">Make a map</a><a href="#how-it-works">How it works</a><a href="#limits">Limits</a></nav>
     <a class="source-link" href="https://github.com/shubhgupta81/coordinate-system">Source <span aria-hidden="true">↗</span></a>
   </header>
 
   <main id="top">
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> A LOCAL MAP, MADE AROUND YOU</p>
-        <h1>Know where<br>you’re <span class="gradient-ink">going.</span></h1>
-        <p class="hero-lede">Scan a small area with a supported depth camera. Set a starting point, enter XYZ coordinates, and follow a route through the space you mapped.</p>
-        <a class="button button-dark hero-button" href="#mapper">Open the mapper <span aria-hidden="true">↓</span></a>
-        <p class="hero-note">Your scan stays on your device. No GPS needed.</p>
+        <p class="eyebrow"><span class="color-dot" aria-hidden="true"></span> YOUR SPACE, IN SIMPLE STEPS</p>
+        <h1>Map where you are.<br><span class="gradient-ink">Choose where to go.</span></h1>
+        <p>Use a saved depth map, scan with a supported depth camera, or trace a route with an ordinary phone camera. Save small sections as you go.</p>
+        <a class="button button-dark" href="#mapper">Make a map <span aria-hidden="true">↓</span></a>
       </div>
-      <div class="hero-art" aria-label="Illustration of a local coordinate map and a route">
-        <div class="art-glow" aria-hidden="true"></div>
-        <div class="art-label"><span>LOCAL COORDINATE FRAME</span><span>METERS · X / Y / Z</span></div>
-        <svg viewBox="0 0 560 390" role="img" aria-labelledby="map-title map-description">
-          <title id="map-title">A route mapped from a selected origin</title>
-          <desc id="map-description">Soft elevation contours surround an origin point, coordinate reference lines, and a route to a destination.</desc>
-          <defs>
-            <pattern id="art-grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#aeb8c2" stroke-opacity=".2"/></pattern>
-            <linearGradient id="route-gradient" x1=".08" x2=".92" y1=".9" y2=".12"><stop stop-color="#79b4f2"/><stop offset=".52" stop-color="#b9a5ee"/><stop offset="1" stop-color="#f0b995"/></linearGradient>
-          </defs>
-          <rect width="560" height="390" fill="url(#art-grid)"/>
-          <g fill="none" stroke-width="1.2" stroke="#9caab7" stroke-opacity=".35">
-            <path d="M-24 287c85-76 127-12 197-74S287 156 349 105 470 66 585-16"/><path d="M-20 320c86-74 131-9 203-71s117-55 180-106 120-43 220-115"/><path d="M-12 351c86-71 137-4 211-67s124-51 188-101 117-44 209-103"/><path d="M25 154c61-45 105-21 147 20s78 39 111 3 77-88 124-64 73 28 125-18"/><path d="M16 121c69-46 114-20 157 22s81 34 115-8 83-84 131-54 71 25 127-26"/>
-          </g>
-          <path d="M94 293 173 263 235 218 304 225 358 174 416 162 466 109" fill="none" stroke="url(#route-gradient)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M94 293H466M466 293V109" fill="none" stroke="#7d91a4" stroke-opacity=".55" stroke-dasharray="5 6"/>
-          <circle cx="94" cy="293" r="14" fill="#fff" fill-opacity=".82"/><circle cx="94" cy="293" r="5" fill="#668dc4"/>
-          <circle cx="466" cy="109" r="14" fill="#fff" fill-opacity=".86"/><circle cx="466" cy="109" r="5" fill="#e7a97d"/>
-          <g fill="#66727f" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="11"><text x="66" y="324">ORIGIN · 0, 0, 0</text><text x="438" y="137">TARGET</text></g>
-          <g fill="#8c98a5" font-family="ui-monospace,monospace" font-size="10"><text x="514" y="355">+X</text><text x="21" y="22">+Y</text><text x="23" y="367">Z · ELEVATION</text></g>
+      <div class="hero-graphic" aria-hidden="true">
+        <div class="graphic-glow"></div>
+        <svg viewBox="0 0 580 300">
+          <defs><pattern id="hero-grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#9da9b7" stroke-opacity=".2"/></pattern><linearGradient id="hero-route" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#68a4e8"/><stop offset=".55" stop-color="#a291e1"/><stop offset="1" stop-color="#e5a083"/></linearGradient></defs>
+          <rect width="580" height="300" fill="url(#hero-grid)"/>
+          <g fill="none" stroke="#9da9b7" stroke-opacity=".35"><path d="M-10 219c80-68 130-6 190-60s106-41 161-91 132-38 256-96"/><path d="M-5 251c81-64 136-1 198-56s108-38 165-87 133-40 233-90"/><path d="M7 282c84-60 142 3 205-51s111-34 169-82 129-42 209-82"/><path d="M23 106c59-42 103-20 143 18s74 31 105 0 67-73 110-52 68 21 119-19"/></g>
+          <path d="M95 222 177 188 244 203 306 149 370 155 429 106 485 86" fill="none" stroke="url(#hero-route)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M95 222H485M485 222V86" fill="none" stroke="#8190a1" stroke-dasharray="4 7"/>
+          <circle cx="95" cy="222" r="13" fill="#fff"/><circle cx="95" cy="222" r="5" fill="#668fd3"/><circle cx="485" cy="86" r="13" fill="#fff"/><circle cx="485" cy="86" r="5" fill="#d99579"/>
+          <g fill="#697483" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="11"><text x="70" y="251">START</text><text x="462" y="61">DESTINATION</text><text x="510" y="269">RIGHT</text><text x="25" y="23">FORWARD</text></g>
         </svg>
-        <div class="art-foot"><span>01 · SCAN</span><span>02 · SET ORIGIN</span><span>03 · PREVIEW ROUTE</span></div>
-      </div>
-    </section>
-
-    <section class="method section" id="how-it-works">
-      <div class="section-heading"><p class="eyebrow">THREE SIMPLE STEPS</p><span>01 — 03</span></div>
-      <div class="method-intro"><h2>A shared starting point.<br><span class="gradient-ink">Three clear directions.</span></h2><p>Every coordinate is measured from the origin you set on your scan. The scan’s starting direction defines forward.</p></div>
-      <div class="axis-list">
-        <article><span class="axis-token token-x">X</span><div><h3>Right</h3><p>Across the map, measured in meters.</p></div></article>
-        <article><span class="axis-token token-y">Y</span><div><h3>Forward</h3><p>Ahead from the direction your scan began.</p></div></article>
-        <article><span class="axis-token token-z">Z</span><div><h3>Up</h3><p>Height relative to the origin.</p></div></article>
+        <div class="graphic-caption"><span>LOCAL MAP</span><span>YOUR ROUTE, IN VIEW</span></div>
       </div>
     </section>
 
     <section class="mapper" id="mapper">
       <div class="mapper-inner">
-        <div class="section-heading"><p class="eyebrow">LOCAL MAPPING WORKSPACE</p><span id="sessionLabel">READY WHEN YOU ARE</span></div>
-        <div class="mapper-intro"><div><h2>Make a map</h2><p>Scan, set your zero point, and enter the destination coordinates.</p></div><span class="privacy-mark"><span aria-hidden="true"></span> PROCESSED ON THIS DEVICE</span></div>
+        <div class="section-top"><div><p class="eyebrow">START WITH A SCAN</p><h2>Choose how to map</h2><p class="section-lede">Pick the option that matches your device. You can save even a small section.</p></div><span class="privacy-note"><i aria-hidden="true"></i> CAMERA STAYS OFF UNTIL YOU START</span></div>
 
-        <div class="workspace">
-          <div class="map-column">
-            <section class="map-card" aria-label="Scan map and route preview">
-              <div class="map-card-head"><div><strong id="mapTitle">Your mapped area</strong><span id="mapMeta">No scan yet</span></div><button id="exportScan" class="button button-outline button-small" disabled>Save map</button></div>
-              <div class="map-stage" id="mapStage">
-                <svg id="mapSvg" viewBox="0 0 720 480" role="img" aria-label="Your mapped cells and route will appear here"></svg>
-                <div class="camera-panel" id="cameraPanel" hidden>
-                  <video id="cameraPreview" autoplay playsinline muted aria-label="Live camera preview"></video>
-                  <span class="camera-badge"><i aria-hidden="true"></i> LIVE CAMERA · VIDEO ONLY</span>
-                  <div class="camera-notice"><strong>Camera is on. Depth scan is unavailable here.</strong><p>This preview does not create measured XYZ coordinates. Use a browser with supported depth sensing to build a map.</p></div>
-                </div>
-                <div class="map-empty" id="emptyState"><span class="empty-icon" aria-hidden="true">⌖</span><strong>Your map will appear here</strong><p>Tap <b>Start live scan</b> to open the camera and check depth support.</p></div>
-              </div>
-              <div class="map-legend"><span><i class="legend-origin"></i>Origin</span><span><i class="legend-target"></i>Target</span><span><i class="legend-route"></i>Route</span><span><i class="legend-reference"></i>X / Y references</span><span><i class="legend-unknown"></i>Not confirmed</span></div>
-              <div class="coordinate-bounds" id="coordinateBounds" hidden aria-label="Measured coordinate limits">
-                <div><span>X RANGE</span><strong id="xBounds">—</strong></div><div><span>Y RANGE</span><strong id="yBounds">—</strong></div><div><span>Z RANGE</span><strong id="zBounds">—</strong></div>
-              </div>
-              <div class="route-preview" id="routePreview" hidden>
-                <div class="route-preview-head"><div><strong>Route preview</strong><span>Animated on your mapped area · not recorded video</span></div><span class="preview-readout" id="previewReadout">0%</span></div>
-                <div class="preview-controls"><button class="button button-dark" id="playRoute" disabled>Play route</button><button class="button button-outline" id="restartRoute" disabled>Restart</button><label class="visually-hidden" for="routeProgress">Route preview progress</label><input id="routeProgress" type="range" min="0" max="1000" value="0" disabled></div>
-              </div>
-            </section>
-            <p class="map-tip"><span aria-hidden="true">ⓘ</span> A depth map cannot confirm that ground is safe. Mark only cells you have checked in person.</p>
-          </div>
+        <div class="scan-options" aria-label="Choose a mapping method">
+          <article class="scan-option">
+            <div class="option-icon icon-file" aria-hidden="true">↥</div>
+            <p class="option-number">OPTION 01</p>
+            <h3>Use a saved scan</h3>
+            <p>Open Coordinate JSON, ASCII PLY, XYZ, CSV, or TXT point clouds. Use metres with X-right, Y-forward, Z-up coordinates.</p>
+            <label class="button button-outline option-button" for="scanFile">Choose scan file <span aria-hidden="true">↑</span></label>
+            <input id="scanFile" type="file" accept="application/json,.json,.ply,.xyz,.csv,.txt,text/plain,text/csv" hidden>
+          </article>
 
-          <aside class="planner-card" aria-label="Scan and route controls">
-            <div class="planner-heading"><div><span class="eyebrow">YOUR WORKFLOW</span><strong>Scan & route</strong></div><span class="planner-step">01 / 03</span></div>
-            <div class="scan-status" id="scanStatus" aria-live="polite"><span class="status-icon" aria-hidden="true">···</span><div><strong id="sensorTitle">Checking this browser</strong><p id="sensorDescription">Camera access is requested only when you tap the button.</p></div></div>
-            <button class="button button-dark primary-button" id="scanButton" disabled>Checking camera… <span aria-hidden="true">↗</span></button>
-            <button class="button button-outline close-camera" id="closeCamera" hidden>Close camera</button>
-            <details class="saved-map"><summary>Use a saved scan file <span aria-hidden="true">＋</span></summary><div><p>Optional. Choose a Coordinate JSON map saved on this device.</p><label class="button button-outline saved-map-button" for="scanFile">Choose map file</label><input id="scanFile" type="file" accept="application/json,.json" hidden></div></details>
-            <p class="privacy-note">Nothing uploads. The camera stays off until you start.</p>
+          <article class="scan-option">
+            <div class="option-icon icon-depth" aria-hidden="true">⌁</div>
+            <p class="option-number">OPTION 02</p>
+            <h3>Live depth scan</h3>
+            <p>Uses browser depth and motion tracking for a measured 3D map. Only works on supported devices and browsers.</p>
+            <button class="button button-dark option-button" id="depthScan" disabled>Checking support… <span aria-hidden="true">↗</span></button>
+            <p class="option-status" id="depthStatus" aria-live="polite">Checking whether this browser can start an AR depth scan.</p>
+          </article>
 
-            <div class="divider"><span>MAP REVIEW</span></div>
-            <div class="tool-row" role="group" aria-label="Choose a map action">
-              <button class="tool-button active" data-mode="walkable" aria-pressed="true" disabled>1 · Mark walkable</button>
-              <button class="tool-button" data-mode="origin" aria-pressed="false" disabled>2 · Set origin</button>
-              <button class="tool-button" data-mode="target" aria-pressed="false" disabled>3 · Choose target</button>
-              <button class="tool-button" data-mode="blocked" aria-pressed="false" disabled>Mark blocked</button>
-            </div>
-            <p class="tool-hint" id="toolHint">After scanning, tap the point where you will start. It becomes (0, 0, 0).</p>
-            <div class="coordinate-summary"><div><span>ORIGIN</span><strong id="originReadout">—</strong></div><div><span>DESTINATION</span><strong id="targetReadout">—</strong></div></div>
-            <fieldset class="coordinate-inputs" id="coordinateInputs" disabled>
-              <legend>Destination coordinates <span>meters</span></legend>
-              <label>X <input id="targetX" type="number" step="0.5" placeholder="0.0" aria-label="Destination X coordinate in meters"></label>
-              <label>Y <input id="targetY" type="number" step="0.5" placeholder="0.0" aria-label="Destination Y coordinate in meters"></label>
-              <label>Z <input id="targetZ" type="number" step="0.1" placeholder="0.0" aria-label="Destination Z coordinate in meters"></label>
-            </fieldset>
-            <button class="button button-light route-button" id="routeButton" disabled>Find shortest mapped route <span aria-hidden="true">↗</span></button>
-            <div class="route-output" id="routeOutput" aria-live="polite"><strong>No route yet</strong><p>Map an area, confirm cells, and choose a destination.</p></div>
-            <div class="metric-row"><div><span>DISTANCE</span><strong id="distanceValue">—</strong></div><div><span>HEIGHT CHANGE</span><strong id="heightValue">—</strong></div><div><span>WAYPOINTS</span><strong id="waypointValue">—</strong></div></div>
-          </aside>
+          <article class="scan-option scan-option-camera">
+            <div class="option-icon icon-camera" aria-hidden="true">◉</div>
+            <p class="option-number">OPTION 03</p>
+            <h3>Use this phone camera</h3>
+            <p>Works without LiDAR. Walk the route, add a checkpoint at each turn, and enter the distance you travelled. Makes a simpler 2D trail; height is not measured.</p>
+            <button class="button button-dark option-button" id="phoneScan">Start camera scan <span aria-hidden="true">↗</span></button>
+            <p class="option-status">Approximate distance comes from your entries, not from camera pixels.</p>
+          </article>
         </div>
 
-        <div class="scan-guidance"><article><span>1</span><div><strong>Start the scan</strong><p>Stand at your starting point, face forward, and tap Start live scan. That heading sets the map axes.</p></div></article><article><span>2</span><div><strong>Set origin and review</strong><p>Tap a measured cell where you will start. Mark only cells you know are walkable.</p></div></article><article><span>3</span><div><strong>Enter XYZ and preview</strong><p>The planner follows confirmed cells and shows an animated route with distance and height change.</p></div></article></div>
+        <section class="capture-panel" id="capturePanel" hidden aria-label="Active scan">
+          <div class="capture-heading"><div><p class="eyebrow" id="captureMode">CAMERA SCAN</p><h3 id="captureTitle">Scan this area</h3><p id="captureDescription">Move slowly. Save a section whenever you need.</p></div><button class="icon-button" id="closeCapture" aria-label="Close camera">×</button></div>
+          <div class="capture-stage" id="captureStage">
+            <video id="cameraVideo" autoplay playsinline muted aria-label="Live camera view"></video>
+            <div class="camera-hint" id="cameraHint"><span class="camera-live-dot" aria-hidden="true"></span><strong>Live camera</strong><p>Move steadily and keep the area in view.</p></div>
+            <div class="depth-hud" id="depthHud" hidden><span class="camera-live-dot" aria-hidden="true"></span><strong>Depth scan active</strong><p id="depthProgress">Move slowly to capture the area.</p></div>
+          </div>
+          <div class="phone-controls" id="phoneControls" hidden>
+            <div class="checkpoint-copy"><strong id="checkpointHeading">Starting point saved</strong><p id="phoneMessage">Walk a short section, then mark where you are.</p><span id="phonePointCount">1 checkpoint</span></div>
+            <div class="checkpoint-form">
+              <label class="distance-field">Distance walked since last point <span><input id="distanceWalked" type="number" inputmode="decimal" min="0.1" max="1000" step="0.1" placeholder="0.5"> m</span></label>
+              <div class="direction-select"><span>Direction from your start</span><div role="group" aria-label="Direction from the starting heading"><button class="direction-button active" data-heading="0" aria-pressed="true">Forward</button><button class="direction-button" data-heading="90" aria-pressed="false">Right</button><button class="direction-button" data-heading="180" aria-pressed="false">Back</button><button class="direction-button" data-heading="270" aria-pressed="false">Left</button></div></div>
+              <button class="button button-light" id="addCheckpoint">Add walked section <span aria-hidden="true">＋</span></button>
+            </div>
+          </div>
+          <div class="capture-actions"><p id="captureStatus" aria-live="polite">Starting camera…</p><div><button class="button button-outline" id="saveSection" disabled>Save this section</button><button class="button button-dark" id="finishSection" disabled>Finish & process</button></div></div>
+          <div class="save-confirm" id="saveConfirm" hidden role="dialog" aria-modal="true" aria-labelledby="saveHeading" aria-describedby="saveMessage">
+            <div class="save-card"><p class="eyebrow">SAVE YOUR MAP</p><h3 id="saveHeading">Have you finished this area?</h3><p id="saveMessage">Save this section and keep scanning, or finish now to process your map.</p><button class="button button-light save-continue" id="saveContinue">Save this section & keep scanning</button><button class="button button-dark save-finish" id="saveFinish">Yes, finish & save map</button><button class="text-button" id="saveCancel">Keep scanning</button></div>
+          </div>
+          <div class="xr-overlay" id="xrOverlay" hidden><div class="depth-hud"><span class="camera-live-dot" aria-hidden="true"></span><strong>Depth scan active</strong><p id="xrStatus">Move slowly to capture the area.</p></div></div>
+        </section>
+
+        <section class="map-section" id="mapSection" hidden aria-label="Processed coordinate map">
+          <div class="map-heading"><div><p class="eyebrow">MAP READY</p><h2 id="mapTitle">Your area is mapped</h2><p class="section-lede" id="mapMeta">Choose your starting point to set the map origin.</p></div><button class="button button-outline" id="saveMap" disabled>Save map <span aria-hidden="true">↓</span></button></div>
+          <div class="map-layout">
+            <div class="map-card">
+              <div class="map-stage" id="mapStage"><svg id="mapSvg" viewBox="0 0 720 480" role="img" aria-label="Mapped area and route preview"></svg><div class="map-empty" id="mapEmpty"><span aria-hidden="true">⌖</span><strong>Map preview</strong><p>Your saved area will appear here.</p></div></div>
+              <div class="map-legend"><span><i class="legend-path"></i>Walked or confirmed</span><span><i class="legend-origin"></i>Start</span><span><i class="legend-target"></i>Destination</span><span><i class="legend-route"></i>Suggested route</span><span><i class="legend-unknown"></i>Unmapped</span></div>
+              <div class="route-preview" id="routePreview" hidden><div class="route-preview-heading"><div><strong>Route preview</strong><span>Animated over your map · not recorded video</span></div><span id="previewReadout">0%</span></div><div class="preview-controls"><button class="button button-dark" id="playRoute" disabled>Play</button><button class="button button-outline" id="restartRoute" disabled>Restart</button><label class="visually-hidden" for="routeProgress">Route preview position</label><input id="routeProgress" type="range" min="0" max="1000" value="0" disabled></div></div>
+            </div>
+            <aside class="map-tools">
+              <div class="plain-step"><span>1</span><div><strong>Review the mapped path</strong><p>Confirm only places you have walked or checked are walkable.</p></div></div>
+              <div class="plain-step"><span>2</span><div><strong>Choose your start</strong><p>Pick where the route should begin. That point becomes zero.</p></div></div>
+              <div class="tool-row" role="group" aria-label="Map actions"><button class="tool-button" data-mode="origin" aria-pressed="false" disabled>Set start</button><button class="tool-button" data-mode="walkable" aria-pressed="true" disabled>Confirm path</button><button class="tool-button" data-mode="blocked" aria-pressed="false" disabled>Mark blocked</button></div>
+              <p class="tool-hint" id="toolHint">Choose “Confirm path” and tap only areas you have checked.</p>
+              <div class="coordinate-limits" id="coordinateLimits"><p class="eyebrow">THIS MAP COVERS</p><div><span>Sideways <b>X</b></span><strong id="xRange">—</strong></div><div><span>Forward <b>Y</b></span><strong id="yRange">—</strong></div><div><span>Height <b>Z</b></span><strong id="zRange">—</strong></div><p class="limits-note" id="limitsNote">Limits update after you set your start point.</p></div>
+              <div class="origin-destination"><div><span>YOUR START</span><strong id="originReadout">Choose a point</strong></div><div><span>DESTINATION</span><strong id="targetReadout">Enter coordinates</strong></div></div>
+              <fieldset class="destination-form" id="destinationForm" disabled>
+                <legend>Where do you want to go?</legend>
+                <label>Sideways <small>X</small><span><input id="targetX" type="number" inputmode="decimal" step="0.5" placeholder="0.0" aria-label="Sideways X coordinate"> m</span></label>
+                <label>Forward <small>Y</small><span><input id="targetY" type="number" inputmode="decimal" step="0.5" placeholder="0.0" aria-label="Forward Y coordinate"> m</span></label>
+                <label>Height <small>Z</small><span><input id="targetZ" type="number" inputmode="decimal" step="0.1" placeholder="0.0" aria-label="Height Z coordinate"> m</span></label>
+                <p id="zHelp">Coordinates are relative to the start you selected.</p>
+              </fieldset>
+              <button class="button button-dark route-button" id="routeButton" disabled>Show my route <span aria-hidden="true">→</span></button>
+              <div class="route-output" id="routeOutput" aria-live="polite"><strong>Route not ready</strong><p>Set a start and choose a destination inside the mapped area.</p></div>
+              <div class="route-metrics"><div><span>ROUTE LENGTH</span><strong id="distanceValue">—</strong></div><div><span>HEIGHT CHANGE</span><strong id="heightValue">—</strong></div></div>
+              <p class="safety-note"><span aria-hidden="true">ⓘ</span> A map cannot check hazards or prove a route is safe. Use your judgement on site.</p>
+            </aside>
+          </div>
+        </section>
       </div>
     </section>
 
+    <section class="how section" id="how-it-works">
+      <div class="section-heading"><p class="eyebrow">WHAT THE MAP SHOWS</p><span>KEEP IT SIMPLE</span></div>
+      <div class="how-grid"><article><span>01</span><h3>Start where you are</h3><p>The point you choose becomes zero. The direction you began scanning is forward.</p></article><article><span>02</span><h3>See what was mapped</h3><p>The map shows only the area captured or the trail you measured. Blank space stays unmapped.</p></article><article><span>03</span><h3>Enter a place to go</h3><p>Stay inside the shown limits. The route preview follows mapped, confirmed cells.</p></article></div>
+    </section>
+
     <section class="limits section" id="limits">
-      <div class="section-heading"><p class="eyebrow">KNOW THE LIMITS</p><span>PLEASE READ</span></div>
-      <div class="limits-content"><h2>A mapped route is<br><span class="gradient-ink">not a safety guarantee.</span></h2><div><p>This student project is for learning and controlled evaluation. A phone scan can be sparse, drift, miss hazards, or fail on difficult surfaces. Do not rely on it for Himalayan or other safety-critical navigation.</p><p>Camera video alone cannot provide reliable metric depth. Compatible Android browsers may expose WebXR depth. iPhone Safari does not expose ARKit LiDAR depth to a normal website; native iOS ARKit integration on LiDAR hardware is a separate future build.</p><a href="https://developer.apple.com/documentation/arkit/arconfiguration/framesemantics-swift.struct/scenedepth">Apple ARKit depth documentation ↗</a><a href="https://developer.mozilla.org/en-US/docs/Web/API/XRDepthInformation">WebXR depth documentation ↗</a></div></div>
+      <div class="section-heading"><p class="eyebrow">ABOUT ACCURACY</p><span>PLEASE READ</span></div>
+      <div class="limits-copy"><h2>A phone camera can help<br>make a trail. It cannot see height.</h2><div><p>The no-depth option records camera-view changes and turns the distances you enter into a simple 2D trail. It does not measure distance from pixels or detect obstacles. Height is shown as unknown.</p><p>Live metric depth uses browser support when available. iPhone Safari cannot pass ARKit LiDAR depth to an ordinary website; use a supported depth-map file or the phone-camera trail option. No browser can expose every hardware sensor just because the page has camera permission.</p><a href="https://developer.apple.com/documentation/arkit/arconfiguration/framesemantics-swift.struct/scenedepth">Apple depth-sensing requirements ↗</a><a href="https://developer.mozilla.org/en-US/docs/Web/API/XRDepthInformation">WebXR depth support ↗</a></div></div>
     </section>
   </main>
 
-  <footer><a class="wordmark" href="#top"><span class="wordmark-icon" aria-hidden="true">⌖</span><span>COORDINATE</span></a><span>LOCAL XYZ MAPPING · STUDENT PROJECT</span><a href="https://github.com/shubhgupta81/coordinate-system">View source ↗</a></footer>
-
-  <div class="xr-overlay" id="xrOverlay" hidden><div><span class="xr-live-dot" aria-hidden="true"></span><strong>Depth scan active</strong><p id="xrStatus">Move slowly to map surrounding cells.</p></div><button id="finishScan" class="button xr-finish">Finish scan</button></div>
-  <canvas id="xrCanvas" hidden></canvas>
+  <footer><a class="wordmark" href="#top"><span class="wordmark-mark" aria-hidden="true">⌖</span><span>COORDINATE</span></a><span>LOCAL MAPS · STUDENT PROJECT</span><a href="https://github.com/shubhgupta81/coordinate-system">View source ↗</a></footer>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

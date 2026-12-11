@@ -47,3 +47,10 @@ test('rejects scans that are too small or only span one axis', () => {
   const line = Array.from({ length: 20 }, (_, i) => ({ x: i * 0.2, y: 0, z: 0 }));
   assert.throws(() => scanPointsToGrid(line), /both the X and Y directions/);
 });
+
+test('allows a single measured cell to be saved as a partial section', () => {
+  const scan = scanPointsToGrid([{ x: 0, y: 0, z: 0 }], 0.5, { allowPartial: true });
+  assert.equal(scan.width, 1);
+  assert.equal(scan.height, 1);
+  assert.equal(scan.metadata.partial, true);
+});

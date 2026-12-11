@@ -6,7 +6,8 @@ These rules apply before changes are published to GitHub Pages.
 
 - Never label a simulated grid, webcam preview, or imported point set as a live depth scan.
 - Ask for camera access only after the user taps **Start live scan** or opens the explicit live preview.
-- A camera-only preview is never a depth scan and must not produce metric coordinates. If the browser cannot provide depth, say so and explain the native iOS ARKit handoff; never fall back to guessed distances.
+- A regular-camera trail must use only distances and directions entered by the user. It can be saved after one checkpoint, including a one-cell partial map. Do not infer scale, elevation, position, or obstacles from pixels; label height unknown and explain that only the entered trail is represented.
+- A depth section can be saved after the first valid point, without forcing a minimum area size. Ask whether the user wants to continue scanning or finish and process the map.
 - Process scan data on the device. Do not upload images, depth frames, or coordinates to a server.
 - Stop the AR session and release camera resources when the user ends a scan or leaves the scan screen.
 - Store a scan only after the user explicitly saves or exports it.
@@ -26,6 +27,8 @@ These rules apply before changes are published to GitHub Pages.
 
 - Run `npm test` and `node --check` on every JavaScript entry point.
 - Validate scan-file schema and reject malformed, non-finite, or unsupported data.
+- Validate point-cloud imports and clearly reject unsupported binary PLY or oversized files.
+- Check that camera streams stop on close/page exit and that the depth scan retains visible save controls while active.
 - Make one atomic commit only after the complete local change passes its checks.
 - A physical sensor claim requires a run on the named device and browser. Unit tests do not count as a hardware test.
 - Do not publish native iOS scanner code until it builds with Xcode. This workspace currently lacks Xcode.
