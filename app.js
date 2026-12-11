@@ -14,6 +14,9 @@
   const modeHint = document.querySelector('#modeHint');
   const moveDirection = document.querySelector('#moveDirection');
   const moveDistance = document.querySelector('#moveDistance');
+  const routeMeters = document.querySelector('#routeMeters');
+  const heightDelta = document.querySelector('#heightDelta');
+  const gridSteps = document.querySelector('#gridSteps');
   const NS = 'http://www.w3.org/2000/svg';
   const modeCopy = {
     origin: 'Click a grid cell to set the origin.',
@@ -156,12 +159,18 @@
     inputHint.textContent = `Enter whole meters within this ${COLS} × ${ROWS} m sample map, or select a cell.`;
     inputHint.classList.remove('input-error');
     routeResult.classList.toggle('error', route.length === 0);
+    const verticalChange = coords(target).z;
+    heightDelta.textContent = `${verticalChange > 0 ? '+' : ''}${verticalChange.toFixed(1)} m`;
     if (!route.length) {
+      routeMeters.textContent = '—';
+      gridSteps.textContent = '—';
       routeResult.innerHTML = '<div class="result-mark">!</div><div><strong>No traversable route</strong><p>Choose another destination or remove an obstacle.</p></div>';
       moveDirection.textContent = '—';
       moveDistance.textContent = 'No route from this origin';
       return;
     }
+    routeMeters.textContent = `${routeLength.toFixed(1)} m`;
+    gridSteps.textContent = String(Math.max(0, route.length - 1));
     routeResult.innerHTML = `<div class="result-mark">↗</div><div><strong>Route calculated · ${routeLength.toFixed(1)} m</strong><p>${Math.max(0, route.length - 1)} grid moves · blocked cells avoided</p></div>`;
     const first = route[1];
     if (!first) {
@@ -251,6 +260,22 @@
     for (let x = 1; x < COLS; x += 1) grid.append(svgEl('path', { d: `M${x * cellW} 0V${height}`, class: 'map-gridline' }));
     for (let y = 1; y < ROWS; y += 1) grid.append(svgEl('path', { d: `M0 ${y * cellH}H${width}`, class: 'map-gridline' }));
     svg.append(grid);
+
+    const ox = origin.x * cellW + cellW / 2;
+    const oy = (ROWS - 1 - origin.y) * cellH + cellH / 2;
+    const tx = target.x * cellW + cellW / 2;
+    const ty = (ROWS - 1 - target.y) * cellH + cellH / 2;
+    const refs = svgEl('g', { 'aria-label': 'Coordinate reference lines from origin to destination' });
+    refs.append(svgEl('path', { d: `M${ox} ${oy}H${tx}`, class: 'map-reference-line reference-x' }));
+    refs.append(svgEl('path', { d: `M${tx} ${oy}V${ty}`, class: 'map-reference-line reference-y' }));
+    refs.append(svgEl('circle', { cx: tx, cy: oy, r: 3, class: 'reference-corner' }));
+    const point = coords(target);
+    const xLabel = svgEl('text', { x: (ox + tx) / 2, y: oy + (ty < oy ? 15 : -8), class: 'reference-label reference-label-x', 'text-anchor': 'middle' });
+    xLabel.textContent = `ΔX ${point.x} m`;
+    const yLabel = svgEl('text', { x: tx + (tx < ox ? -7 : 7), y: (oy + ty) / 2, class: 'reference-label reference-label-y', 'text-anchor': tx < ox ? 'end' : 'start' });
+    yLabel.textContent = `ΔY ${point.y} m`;
+    refs.append(xLabel, yLabel);
+    svg.append(refs);
 
     if (route.length > 1) {
       const pathD = route.map((point, index) => `${index ? 'L' : 'M'}${point.x * cellW + cellW / 2} ${(ROWS - 1 - point.y) * cellH + cellH / 2}`).join(' ');
