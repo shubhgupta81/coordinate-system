@@ -26,10 +26,29 @@ export function coordinateForCell(scan, cell) {
   const data = scan.cellsByKey instanceof Map ? scan.cellsByKey.get(keyOf(cell.x, cell.y)) : scan.cells.find(item => item.x === cell.x && item.y === cell.y);
   if (!data) return null;
   return {
-    x: scan.origin.x + cell.x * scan.cellSize,
-    y: scan.origin.y + cell.y * scan.cellSize,
+    x: scan.origin.x + (cell.x + 0.5) * scan.cellSize,
+    y: scan.origin.y + (cell.y + 0.5) * scan.cellSize,
     z: scan.origin.z + data.z
   };
+}
+
+export function cellForRelativeCoordinate(rawScan, originCell, point) {
+  const scan = rawScan?.cellsByKey instanceof Map ? rawScan : validateScan(rawScan);
+  if (!originCell || !point || ![point.x, point.y, point.z].every(Number.isFinite)) return null;
+  const findCell = (x, y) => scan.cellsByKey instanceof Map
+    ? scan.cellsByKey.get(keyOf(x, y))
+    : scan.cells.find(cell => cell.x === x && cell.y === y);
+  const origin = findCell(originCell.x, originCell.y);
+  if (!origin?.observed) return null;
+  const x = origin.x + Math.round(point.x / scan.cellSize);
+  const y = origin.y + Math.round(point.y / scan.cellSize);
+  const target = findCell(x, y);
+  if (!target?.observed) return null;
+  const targetCoordinate = coordinateForCell(scan, target);
+  const originCoordinate = coordinateForCell(scan, origin);
+  const measuredZ = targetCoordinate.z - originCoordinate.z;
+  const verticalTolerance = Math.max(0.3, scan.cellSize);
+  return Math.abs(measuredZ - point.z) <= verticalTolerance ? target : null;
 }
 
 function routeNode(cellsByKey, x, y) {
@@ -53,6 +72,42 @@ function gradeAllowed(scan, a, b, maxSlopeDeg) {
   return Math.atan2(Math.abs(b.z - a.z), horizontal) * 180 / Math.PI <= maxSlopeDeg;
 }
 
+class MinHeap {
+  nodes = [];
+
+  get size() { return this.nodes.length; }
+
+  push(node) {
+    let index = this.nodes.push(node) - 1;
+    while (index > 0) {
+      const parent = Math.floor((index - 1) / 2);
+      if (this.nodes[parent].f <= node.f) break;
+      this.nodes[index] = this.nodes[parent];
+      index = parent;
+    }
+    this.nodes[index] = node;
+  }
+
+  pop() {
+    if (!this.nodes.length) return null;
+    const first = this.nodes[0];
+    const last = this.nodes.pop();
+    if (this.nodes.length && last) {
+      let index = 0;
+      while (true) {
+        const left = index * 2 + 1, right = left + 1;
+        if (left >= this.nodes.length) break;
+        const child = right < this.nodes.length && this.nodes[right].f < this.nodes[left].f ? right : left;
+        if (this.nodes[child].f >= last.f) break;
+        this.nodes[index] = this.nodes[child];
+        index = child;
+      }
+      this.nodes[index] = last;
+    }
+    return first;
+  }
+}
+
 export function findShortestPath(rawScan, start, goal, options = {}) {
   const scan = validateScan(rawScan);
   const cellsByKey = new Map(scan.cells.map(cell => [keyOf(cell.x, cell.y), cell]));
@@ -66,15 +121,16 @@ export function findShortestPath(rawScan, start, goal, options = {}) {
 
   const startKey = keyOf(start.x, start.y);
   const goalKey = keyOf(goal.x, goal.y);
-  const open = new Map([[startKey, { ...startNode, f: heuristic(scan, startNode, goalNode) }]]);
+  const open = new MinHeap();
+  open.push({ ...startNode, g: 0, f: heuristic(scan, startNode, goalNode) });
   const cameFrom = new Map();
   const gScore = new Map([[startKey, 0]]);
   const closed = new Set();
 
   while (open.size) {
-    let currentKey;
-    let current;
-    for (const [key, node] of open) if (!current || node.f < current.f) { current = node; currentKey = key; }
+    const current = open.pop();
+    const currentKey = keyOf(current.x, current.y);
+    if (closed.has(currentKey) || current.g !== gScore.get(currentKey)) continue;
     if (currentKey === goalKey) {
       const path = [goalNode];
       let cursor = goalKey;
@@ -90,7 +146,6 @@ export function findShortestPath(rawScan, start, goal, options = {}) {
         waypointCount: path.length - 1
       };
     }
-    open.delete(currentKey);
     closed.add(currentKey);
     for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
       if (dx === 0 && dy === 0) continue;
@@ -104,7 +159,7 @@ export function findShortestPath(rawScan, start, goal, options = {}) {
       if (candidate >= (gScore.get(nextKey) ?? Infinity)) continue;
       cameFrom.set(nextKey, currentKey);
       gScore.set(nextKey, candidate);
-      open.set(nextKey, { ...next, f: candidate + heuristic(scan, next, goalNode) });
+      open.push({ ...next, g: candidate, f: candidate + heuristic(scan, next, goalNode) });
     }
   }
   return null;

@@ -1,12 +1,12 @@
-# Fieldnote engineering rules
+# Coordinate engineering rules
 
 These rules apply before changes are published to GitHub Pages.
 
 ## Sensor and privacy rules
 
 - Never label a simulated grid, webcam preview, or imported point set as a live depth scan.
-- Ask for camera access only after the user taps **Start scan** and the browser reports a supported depth provider.
-- If the browser cannot provide depth, say so and explain the native iOS ARKit handoff. Do not silently fall back to guessed distances.
+- Ask for camera access only after the user taps **Start live scan** or opens the explicit live preview.
+- A camera-only preview is never a depth scan and must not produce metric coordinates. If the browser cannot provide depth, say so and explain the native iOS ARKit handoff; never fall back to guessed distances.
 - Process scan data on the device. Do not upload images, depth frames, or coordinates to a server.
 - Stop the AR session and release camera resources when the user ends a scan or leaves the scan screen.
 - Store a scan only after the user explicitly saves or exports it.
@@ -18,6 +18,8 @@ These rules apply before changes are published to GitHub Pages.
 - A blocked, unknown, or over-slope cell is never a route node.
 - Prevent diagonal corner cutting between blocked cells.
 - Report total route distance, vertical change, waypoint count, and target coordinates.
+- Accept typed X/Y/Z destinations only when they resolve to a measured map cell within the map's vertical tolerance.
+- Show route animation over the map as a preview; do not represent it as a recorded video.
 - Describe the output as an experimental map route, never as a mountain safety guarantee.
 
 ## Release gates

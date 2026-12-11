@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coordinateForCell, findShortestPath, validateScan } from '../src/planner.js';
+import { cellForRelativeCoordinate, coordinateForCell, findShortestPath, validateScan } from '../src/planner.js';
 
 function makeScan(width, height, update = () => ({})) {
   const cells = [];
@@ -15,6 +15,13 @@ test('finds the shortest unobstructed diagonal route and reports measurements', 
   assert.equal(result.waypointCount, 3);
   assert.ok(Math.abs(result.distanceMeters - Math.sqrt(2) * 3) < 1e-9);
   assert.equal(result.verticalChangeMeters, 0);
+});
+
+test('finds a shortest path across a larger mapped grid', () => {
+  const side = 80;
+  const result = findShortestPath(makeScan(side, side), { x: 0, y: 0 }, { x: side - 1, y: side - 1 });
+  assert.equal(result.waypointCount, side - 1);
+  assert.ok(Math.abs(result.distanceMeters - Math.sqrt(2) * (side - 1)) < 1e-8);
 });
 
 test('routes around blocked cells without cutting diagonal corners', () => {
@@ -43,5 +50,14 @@ test('validates scan schema, unique cells, and metric coordinates', () => {
   scan.cells[1] = { ...scan.cells[0] };
   assert.throws(() => validateScan(scan), /duplicate cells/);
   const clean = makeScan(3, 3);
-  assert.deepEqual(coordinateForCell(clean, { x: 2, y: 1 }), { x: 2, y: 1, z: 0 });
+  assert.deepEqual(coordinateForCell(clean, { x: 2, y: 1 }), { x: 2.5, y: 1.5, z: 0 });
+});
+
+test('resolves entered XYZ coordinates relative to the selected origin cell', () => {
+  const scan = makeScan(4, 4, (x, y) => ({ z: x === 2 && y === 3 ? 0.5 : 0 }));
+  const origin = scan.cells.find(cell => cell.x === 1 && cell.y === 1);
+  const target = cellForRelativeCoordinate(scan, origin, { x: 1, y: 2, z: 0.5 });
+  assert.deepEqual({ x: target.x, y: target.y }, { x: 2, y: 3 });
+  assert.equal(cellForRelativeCoordinate(scan, origin, { x: 99, y: 2, z: 0 }), null);
+  assert.equal(cellForRelativeCoordinate(scan, origin, { x: 1, y: 2, z: 3 }), null);
 });

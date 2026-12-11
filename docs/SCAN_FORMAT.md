@@ -1,6 +1,6 @@
-# Fieldnote scan interchange format
+# Coordinate scan interchange format
 
-The website imports a JSON file produced by a future native ARKit scanner or a supported WebXR depth scanner.
+The website can import a JSON file produced by a future native ARKit scanner or a supported WebXR depth scanner. The `fieldnote.scan.v1` schema name is retained for compatibility with maps already exported by the first scanner build.
 
 ```json
 {

@@ -6,7 +6,7 @@ export async function detectDepthSupport(xr = globalThis.navigator?.xr) {
   try {
     const supported = await xr.isSessionSupported('immersive-ar');
     return supported
-      ? { supported: true, code: 'webxr-ar', message: 'Augmented-reality scanning is available. Depth access will be checked when you start.' }
+      ? { supported: true, code: 'webxr-ar', message: 'An immersive AR session is available; depth sensing is confirmed when a scan starts.' }
       : { supported: false, code: 'no-ar-session', message: 'This device or browser does not support an immersive AR scan.' };
   } catch {
     return { supported: false, code: 'support-check-failed', message: 'The browser could not confirm AR support.' };
