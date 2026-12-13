@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Save a depth scan or build a measured camera trail, then preview a route on your local map.">
+  <meta name="description" content="Open a supported depth map, scan with a compatible sensor, or record a measured camera trail and preview a route.">
   <title>Coordinate — Make a local map</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
@@ -33,7 +33,7 @@
           <g fill="none" stroke="#9da9b7" stroke-opacity=".35"><path d="M-10 219c80-68 130-6 190-60s106-41 161-91 132-38 256-96"/><path d="M-5 251c81-64 136-1 198-56s108-38 165-87 133-40 233-90"/><path d="M7 282c84-60 142 3 205-51s111-34 169-82 129-42 209-82"/><path d="M23 106c59-42 103-20 143 18s74 31 105 0 67-73 110-52 68 21 119-19"/></g>
           <path d="M95 222 177 188 244 203 306 149 370 155 429 106 485 86" fill="none" stroke="url(#hero-route)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M95 222H485M485 222V86" fill="none" stroke="#8190a1" stroke-dasharray="4 7"/>
           <circle cx="95" cy="222" r="13" fill="#fff"/><circle cx="95" cy="222" r="5" fill="#668fd3"/><circle cx="485" cy="86" r="13" fill="#fff"/><circle cx="485" cy="86" r="5" fill="#d99579"/>
-          <g fill="#697483" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="11"><text x="70" y="251">START</text><text x="462" y="61">DESTINATION</text><text x="510" y="269">RIGHT</text><text x="25" y="23">FORWARD</text></g>
+          <g fill="#697483" font-family="Inter,system-ui,sans-serif" font-size="11"><text x="70" y="251">START</text><text x="462" y="61">DESTINATION</text><text x="510" y="269">RIGHT</text><text x="25" y="23">FORWARD</text></g>
         </svg>
         <div class="graphic-caption"><span>LOCAL MAP</span><span>YOUR ROUTE, IN VIEW</span></div>
       </div>
@@ -43,7 +43,7 @@
       <div class="section-heading"><p class="eyebrow">A SIMPLE FLOW</p><span>THREE STEPS</span></div>
       <h2 id="workflowTitle">Scan the space.<br><em class="script-highlight">Follow the route.</em></h2>
       <div class="workflow-steps">
-        <article><span>01</span><div><h3>Make or open a map</h3><p>Use a depth scan file, supported live depth, or the regular-camera trail.</p></div></article>
+        <article><span>01</span><div><h3>Make or open a map</h3><p>Use a supported point cloud, a compatible live depth sensor, or a measured camera trail.</p></div></article>
         <article><span>02</span><div><h3>Enter two points</h3><p>Tell Coordinate where you are, then enter the destination.</p></div></article>
         <article><span>03</span><div><h3>Watch the path</h3><p>The algorithm checks the mapped points and animates the route on the map.</p></div></article>
       </div>
@@ -57,28 +57,29 @@
           <article class="scan-option">
             <div class="option-icon icon-file" aria-hidden="true">↥</div>
             <p class="option-number">OPTION 01</p>
-            <h3>Use a saved scan</h3>
-            <p>Open Coordinate JSON, ASCII or binary PLY, XYZ, CSV, or TXT point clouds. Files must use metres and X-right, Y-forward, Z-up axes.</p>
+            <h3>Upload a saved map</h3>
+            <p>Open Coordinate JSON, uncompressed LAS, ASCII or binary PLY, XYZ, CSV, or TXT point clouds. Coordinates must be in metres.</p>
             <label class="button button-outline option-button" for="scanFile">Choose scan file <span aria-hidden="true">↑</span></label>
-            <input id="scanFile" type="file" accept="application/json,.json,.ply,.xyz,.csv,.txt,text/plain,text/csv" hidden>
+            <input id="scanFile" type="file" accept="application/json,.json,.las,.laz,.ply,.xyz,.csv,.txt,video/*,image/*,.bag,.db3" hidden>
+            <p class="option-status">Photos and videos can be selected, but need a sensor-specific depth and pose reader. Supported map files are listed above.</p>
           </article>
 
           <article class="scan-option">
             <div class="option-icon icon-depth" aria-hidden="true">⌁</div>
             <p class="option-number">OPTION 02</p>
-            <h3>Live depth scan</h3>
-            <p>Creates a 3D map only when the browser supplies both AR tracking and depth. iPhone browsers cannot provide live AR depth to this website.</p>
-            <button class="button button-dark option-button" id="depthScan" disabled>Checking support… <span aria-hidden="true">↗</span></button>
-            <p class="option-status" id="depthStatus" aria-live="polite">Checking whether this browser can start an AR depth scan.</p>
+            <h3>Connect a depth camera</h3>
+            <p>Live mapping needs the camera, its depth stream, calibration, and movement tracking. A USB camera feed may provide video only.</p>
+            <button class="button button-dark option-button" id="depthScan" disabled>Checking sensor access… <span aria-hidden="true">↗</span></button>
+            <p class="option-status" id="depthStatus" aria-live="polite">Checking whether this browser and sensor provide depth and tracking.</p>
           </article>
 
           <article class="scan-option scan-option-camera">
             <div class="option-icon icon-camera" aria-hidden="true">◉</div>
             <p class="option-number">OPTION 03</p>
-            <h3>Use this phone camera</h3>
-            <p>Works on a regular phone. Walk a segment, enter its distance and direction, then save even a short 2D trail. Height is not measured.</p>
-            <button class="button button-dark option-button" id="phoneScan">Start camera scan <span aria-hidden="true">↗</span></button>
-            <p class="option-status">Approximate distance comes from your entries, not from camera pixels.</p>
+            <h3>Use a regular camera</h3>
+            <p>Start at the place you want as zero. Add short trail sections using measured distance and direction. Height is not measured.</p>
+            <button class="button button-dark option-button" id="phoneScan">Start camera trail <span aria-hidden="true">↗</span></button>
+            <p class="option-status">The camera shows the view; your measurements set the trail coordinates.</p>
           </article>
         </div>
 
@@ -113,20 +114,20 @@
               <div class="route-preview" id="routePreview" hidden><div class="route-preview-heading"><div><strong>Your route animation</strong><span>The marker follows the calculated path across this map.</span></div><span id="previewReadout">0%</span></div><div class="preview-controls"><button class="button button-dark" id="playRoute" disabled>Pause</button><button class="button button-outline" id="restartRoute" disabled>Replay</button><label class="visually-hidden" for="routeProgress">Route animation position</label><input id="routeProgress" type="range" min="0" max="1000" value="0" disabled></div></div>
             </div>
             <aside class="map-tools">
-              <div class="coordinate-limits" id="coordinateLimits"><p class="eyebrow">MAP COORDINATE LIMITS</p><div><span>Sideways <b>X</b></span><strong id="xRange">—</strong></div><div><span>Forward <b>Y</b></span><strong id="yRange">—</strong></div><div><span>Height <b>Z</b></span><strong id="zRange">—</strong></div><p class="limits-note" id="limitsNote">The limits appear after your scan is processed.</p></div>
+              <div class="coordinate-limits" id="coordinateLimits"><p class="eyebrow">MAP COORDINATE LIMITS</p><div><span>X coordinate</span><strong id="xRange">—</strong></div><div><span>Y coordinate</span><strong id="yRange">—</strong></div><div><span>Z elevation</span><strong id="zRange">—</strong></div><p class="limits-note" id="limitsNote">The limits appear after your scan is processed.</p></div>
               <fieldset class="destination-form coordinate-form" id="startForm" disabled>
                 <legend><span>01</span> Where are you now?</legend>
                 <p class="coordinate-help" id="startHelp">Enter your current point using the map values.</p>
-                <label>Sideways <small>X</small><span><input id="startX" type="number" inputmode="decimal" step="0.5" placeholder="X value" aria-label="Starting point sideways X"> m</span></label>
-                <label>Forward <small>Y</small><span><input id="startY" type="number" inputmode="decimal" step="0.5" placeholder="Y value" aria-label="Starting point forward Y"> m</span></label>
-                <label>Height <small>Z</small><span><input id="startZ" type="number" inputmode="decimal" step="0.1" placeholder="Z value" aria-label="Starting point height Z"> m</span></label>
+                <label>X coordinate <small>X</small><span><input id="startX" type="number" inputmode="decimal" step="0.5" placeholder="X value" aria-label="Starting point X coordinate"> m</span></label>
+                <label>Y coordinate <small>Y</small><span><input id="startY" type="number" inputmode="decimal" step="0.5" placeholder="Y value" aria-label="Starting point Y coordinate"> m</span></label>
+                <label>Z elevation <small>Z</small><span><input id="startZ" type="number" inputmode="decimal" step="0.1" placeholder="Z value" aria-label="Starting point Z elevation"> m</span></label>
               </fieldset>
               <fieldset class="destination-form coordinate-form" id="destinationForm" disabled>
                 <legend><span>02</span> Where do you want to go?</legend>
                 <p class="coordinate-help" id="zHelp">Enter the destination values shown on your map.</p>
-                <label>Sideways <small>X</small><span><input id="targetX" type="number" inputmode="decimal" step="0.5" placeholder="X value" aria-label="Destination sideways X"> m</span></label>
-                <label>Forward <small>Y</small><span><input id="targetY" type="number" inputmode="decimal" step="0.5" placeholder="Y value" aria-label="Destination forward Y"> m</span></label>
-                <label>Height <small>Z</small><span><input id="targetZ" type="number" inputmode="decimal" step="0.1" placeholder="Z value" aria-label="Destination height Z"> m</span></label>
+                <label>X coordinate <small>X</small><span><input id="targetX" type="number" inputmode="decimal" step="0.5" placeholder="X value" aria-label="Destination X coordinate"> m</span></label>
+                <label>Y coordinate <small>Y</small><span><input id="targetY" type="number" inputmode="decimal" step="0.5" placeholder="Y value" aria-label="Destination Y coordinate"> m</span></label>
+                <label>Z elevation <small>Z</small><span><input id="targetZ" type="number" inputmode="decimal" step="0.1" placeholder="Z value" aria-label="Destination Z elevation"> m</span></label>
               </fieldset>
               <button class="button button-dark route-button" id="routeButton" disabled>Create route animation →</button>
               <div class="route-processing" id="routeProcessing" hidden aria-live="polite"><span class="processing-orbit" aria-hidden="true"></span><div><strong>Finding your route</strong><p id="processingStatus">Reading your map…</p><progress id="processingProgress" max="100" value="0">0%</progress><small id="processingCount">Checking captured points</small></div></div>
@@ -151,7 +152,7 @@
 
     <section class="limits section scroll-reveal" id="limits">
       <div class="section-heading"><p class="eyebrow">ABOUT ACCURACY</p><span>PLEASE READ</span></div>
-      <div class="limits-copy"><h2>A regular camera makes<br><em class="script-highlight">a simple 2D trail.</em></h2><div><p>The camera mode uses distances and directions you enter. It does not estimate scale from pixels, measure height, detect obstacles or track your position automatically. This is a project demo, not a mountain-navigation safety tool.</p><p>Apple says ARKit scene depth requires a LiDAR-capable device. iPhone 13 Pro models have LiDAR, but iPhone browsers do not provide this website with WebXR live AR depth. The base iPhone 13 also has no LiDAR. To use live LiDAR scanning on iPhone, this project would need a separate native iOS app.</p><a href="https://support.apple.com/en-us/111872">Apple iPhone 13 specifications ↗</a><a href="https://support.apple.com/en-us/111871">Apple iPhone 13 Pro specifications ↗</a><a href="https://developer.apple.com/documentation/arkit/arconfiguration/framesemantics-swift.struct/scenedepth">ARKit scene depth requirements ↗</a></div></div>
+      <div class="limits-copy"><h2>A scan needs<br><em class="script-highlight">real depth data.</em></h2><div><p>A regular photo or video contains color pixels. To turn it into metric 3D points, the scan must also provide depth values, camera calibration, and camera poses that show how the sensor moved. File formats and live access vary by camera maker.</p><p>The browser camera API can provide a video stream, but a connected USB camera is not automatically a depth sensor to the website. Live depth works only when a compatible camera runtime gives the page synchronized depth and tracking data. For a LiDAR or stereo scan, export a supported point cloud such as LAS or PLY.</p><p>The current route preview is animated over the map. Showing the route over the original scan footage also needs per-frame camera poses and calibration. A regular-camera trail starts at (0, 0, 0), uses the distances and directions entered, and has no measured height. This student project is not a mountain-navigation safety tool.</p></div></div>
     </section>
   </main>
 

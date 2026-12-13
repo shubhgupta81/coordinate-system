@@ -1,24 +1,24 @@
-# Coordinate — product prompt
+# Coordinate — build prompt
 
-Build a clean, premium, mobile-first website that teaches and demonstrates local mapping. Offer three clear inputs: a saved scan file, a live browser depth scan, and a regular phone-camera trail for devices without depth hardware. Ask for camera permission only after the matching camera action is tapped. Depth and imported point data can make a sparse 3D map. On a regular camera, let the user record small sections by entering walked distance and direction; call the result a user-measured 2D trail and mark elevation as unknown. Do not infer metric scale, height, obstacle locations, or position from ordinary camera pixels. After processing, show map limits and ask for only two items: the user's current XYZ coordinates and the destination XYZ coordinates. For scans with a saved start, initialize the current point at `(0, 0, 0)`; for imported data, use the file's own coordinates. Process the points asynchronously, find a shortest connected route, and automatically play its animated path over the map. Let the user pause, replay, or scrub the animation. Keep partial-save and finish actions available during scanning.
-
-The first screen must explain the task in short, direct language. Keep the primary action obvious. Use a bright white and soft neutral palette, restrained blue/violet/coral color accents, small pill-shaped controls, readable labels, and a responsive layout. A saved scan file is an optional secondary path; no file is needed for the live workflow.
+Build a simple, device-neutral mapping website. Let people open a supported saved point cloud, scan with a compatible live depth sensor, or create a measured 2D trail with a regular camera. After a map is created, show its coordinate limits and ask for only two locations: where the user is now and where they want to go. Use the start of a live scan or regular-camera trail as `(0, 0, 0)` when available; imported maps retain their source coordinates. Check the inputs against the mapped points, find a short connected route, and animate it on the map with processing progress and playback controls.
 
 ## Product rules
 
-- Ask for camera permission only after a user starts the camera or scan; keep the start, partial-save, continue, and finish actions clear and usable on a phone.
-- Request depth and camera tracking through a supported browser API; never invent metric depth from ordinary video.
-- With a regular camera, build only a user-measured 2D trail from entered distances and directions. Label camera frame changes as visual hints only; do not call them metric depth, automatic odometry, or object detection. Keep Z disabled and explicitly unknown.
-- Explain that the base iPhone 13 has no LiDAR; the 13 Pro does, but iPhone browsers do not expose the WebXR immersive AR depth required by this website. Native ARKit scanning requires a separate iOS app.
-- Keep scans and route calculations on-device. Do not upload camera frames, maps, or coordinates.
-- Define axes as X right, Y forward, Z up. Ask for the current location and destination in one clearly labeled XYZ group each; show file or scan bounds beside them.
-- Keep unknown and blocked cells unavailable. Route through observed cells, reject steep edges, and prevent diagonal corner cutting. Do not imply that a point-cloud surface is safe or walkable.
-- Calculate routes off the main page thread when workers are available. Show real map-search progress, then automatically animate the route; do not claim the animation is a recorded or exported video.
-- Keep saved scan import optional. Accept the project JSON schema and ASCII/binary PLY, XYZ, CSV, and TXT point clouds; validate size, points, coordinates, units, axes, schema, and bounds.
-- Label the output as an experimental project route, never as a safety guarantee or mountain-navigation substitute.
-- Keep object recognition, AI place naming, and native iOS app development out of this release.
-- Treat the route as a preview, not a recorded video or a safe-navigation guarantee. The map is suitable for a student demonstration, not mountain navigation.
+- Keep all camera and map processing on-device. Ask for camera permission only after the user starts a scan.
+- Keep the product device-neutral. Do not mention a particular phone brand or model in the interface.
+- A normal browser video stream contains image frames, not guaranteed depth, camera calibration, or camera poses. Never claim a photo/video alone creates a metric 3D map. To process RGB-D video or depth photos, a supported camera format must provide the depth data, intrinsics, depth scale, timestamps, and per-frame poses needed to place points into one map.
+- A connected USB camera is not automatically a depth source. Live mapping requires a sensor-specific driver/runtime or browser API that exposes synchronized depth and tracking. Do not enable the depth action based on video-camera availability alone.
+- A regular RGB camera creates the existing user-measured 2D trail only: distance and direction entries set its scale and shape. Its origin is the first point. Do not describe it as an automatic scan, metric reconstruction, or obstacle detector. Keep height explicitly unknown.
+- Accept project JSON maps and the supported point-cloud formats listed in `docs/SCAN_FORMAT.md`. Reject unsupported media with a clear explanation; never silently treat a color photo or video as a depth scan.
+- For route video over original camera footage, require synchronized camera poses and calibration for the scan. Until those are available, show the animated route over the map and do not call it a video of the scanned area.
+- Use meters and explain the map's coordinate frame. Keep unknown and blocked cells unavailable; route only through connected observed cells and apply slope and corner-cutting checks. A mapped point does not prove the ground is safe to walk on.
+- Keep the route calculation local. Show progress, animate the route, and allow pause, replay, and scrubbing.
+- Label the result as an experimental route preview, not a safety guarantee or mountain-navigation substitute.
 
-## Release gates
+## Interface direction
 
-Run the test suite and JavaScript syntax checks before every published change. Review camera-permission timing, unsupported-device behavior, both coordinate forms, route worker, responsive layout, reduced-motion/accessibility behavior, and local-only processing. Do not claim hardware compatibility without testing the named device and browser.
+Use short, direct words and clear choices. Keep the existing bright, premium style, but make the scan options generic across phones, laptops, and external sensors. Explain required file data beside the upload action and put detailed compatibility and safety notes below the main workflow.
+
+## Open hardware requirements
+
+Live external-camera integration and depth-photo/video processing cannot be completed generically without the camera make/model, its SDK/runtime, and representative sample exports. Select one target camera and test its actual stream and file format before claiming support. Do not claim hardware compatibility from code checks alone.

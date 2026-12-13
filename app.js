@@ -182,9 +182,9 @@ function renderMap() {
     refs.append(svgElement('circle', { cx: tx, cy: oy, r: 4, class: 'map-ref-corner' }));
     const point = relativeCoordinate(state.target);
     const xLabel = svgElement('text', { x: (ox + tx) / 2, y: oy + (ty < oy ? 16 : -8), class: 'map-ref-label map-ref-label-x', 'text-anchor': 'middle' });
-    xLabel.textContent = `Sideways ${point.x.toFixed(1)} m`;
+    xLabel.textContent = `X ${point.x.toFixed(1)} m`;
     const yLabel = svgElement('text', { x: tx + (tx < ox ? -7 : 7), y: (oy + ty) / 2, class: 'map-ref-label map-ref-label-y', 'text-anchor': tx < ox ? 'end' : 'start' });
-    yLabel.textContent = `Forward ${point.y.toFixed(1)} m`;
+    yLabel.textContent = `Y ${point.y.toFixed(1)} m`;
     refs.append(xLabel, yLabel);
     elements.mapSvg.append(refs);
   }
@@ -244,9 +244,9 @@ function readCoordinate(fields, label) {
 
 function pointInsideBounds(point, label, bounds) {
   const pad = state.scan.cellSize / 2;
-  for (const [axis, name] of [['x', 'sideways X'], ['y', 'forward Y']]) {
+  for (const [axis, name] of [['x', 'X'], ['y', 'Y']]) {
     if (point[axis] < bounds[axis].min - pad || point[axis] > bounds[axis].max + pad) {
-      return `The ${label} ${name} value is outside this map. Use ${bounds[axis].min.toFixed(1)} to ${bounds[axis].max.toFixed(1)} m.`;
+      return `The ${label} ${name} coordinate is outside this map. Use ${bounds[axis].min.toFixed(1)} to ${bounds[axis].max.toFixed(1)} m.`;
     }
   }
   if (state.scan.metadata?.elevationAvailable !== false && (point.z < bounds.z.min - pad || point.z > bounds.z.max + pad)) {
@@ -436,7 +436,7 @@ function showCapture(mode) {
   state.cameraMode = mode;
   elements.capturePanel.hidden = false;
   elements.mapSection.hidden = true;
-  elements.captureMode.textContent = mode === 'depth' ? 'LIVE DEPTH SCAN' : 'PHONE CAMERA TRAIL';
+  elements.captureMode.textContent = mode === 'depth' ? 'LIVE DEPTH SCAN' : 'REGULAR CAMERA TRAIL';
   elements.captureTitle.textContent = mode === 'depth' ? 'Scan this area' : 'Walk and mark your trail';
   elements.captureDescription.textContent = mode === 'depth'
     ? 'Move slowly. Save a small section or finish when you are done.'
@@ -524,6 +524,11 @@ async function saveScanFile(scan, filename = 'coordinate-map.json') {
 
 async function importScan(file) {
   if (!file) return;
+  const filename = file.name.toLowerCase();
+  if (/\.(mp4|mov|mkv|avi|webm|jpg|jpeg|png|tif|tiff|heic|bag|db3|laz)$/.test(filename)) {
+    if (filename.endsWith('.laz')) throw new Error('Compressed LAZ is not supported yet. Export the point cloud as uncompressed LAS or PLY.');
+    throw new Error('This photo/video capture format does not have a reader yet. A depth import needs depth values, camera calibration, depth units, timestamps, and camera poses. Export this scan as a supported LAS/PLY point cloud or send the camera model and one sample file to add its reader.');
+  }
   if (file.size > 10 * 1024 * 1024) throw new Error('Choose a supported scan smaller than 10 MB.');
   if (state.routing) throw new Error('Wait for the current route calculation to finish before opening another scan.');
   if (state.activeScan || state.cameraStream) throw new Error('Finish or save the camera scan before opening another map.');
@@ -540,14 +545,17 @@ async function importScan(file) {
       ? { x: Number(point[0]), y: Number(point[1]), z: Number(point[2]) }
       : { x: Number(point.x), y: Number(point.y), z: Number(point.z) });
     scan = scanPointsToGrid(points, 0.5, { allowPartial: true });
-  } else if (file.name.toLowerCase().endsWith('.ply')) {
+  } else if (/\.(ply|las)$/i.test(file.name)) {
     const buffer = await file.arrayBuffer();
-    const prefix = new TextDecoder().decode(buffer.slice(0, Math.min(buffer.byteLength, 4_096)));
+    const prefix = file.name.toLowerCase().endsWith('.ply')
+      ? new TextDecoder().decode(buffer.slice(0, Math.min(buffer.byteLength, 4_096)))
+      : '';
     const points = /format\s+ascii\s+1\.0/.test(prefix)
       ? parsePointCloud(new TextDecoder().decode(buffer), file.name)
       : parsePointCloudBuffer(buffer, file.name);
     scan = scanPointsToGrid(points, 0.5, { allowPartial: true });
   } else {
+    if (!/\.(xyz|csv|txt)$/i.test(file.name)) throw new Error('Unsupported scan file. Choose Coordinate JSON, uncompressed LAS, ASCII/binary PLY, XYZ, CSV, or TXT.');
     scan = scanPointsToGrid(parsePointCloud(await file.text(), file.name), 0.5, { allowPartial: true });
   }
   scan.metadata.source = 'imported-point-cloud';
@@ -680,7 +688,7 @@ async function startDepthScan() {
     state.depthSupport = result.supported;
     elements.depthScan.disabled = !result.supported;
     elements.depthStatus.textContent = error.message;
-    if (/depth/i.test(error.message)) elements.depthStatus.textContent += ' Try the phone-camera trail option below.';
+    if (/depth/i.test(error.message)) elements.depthStatus.textContent += ' Try the regular-camera trail option below.';
   }
 }
 
@@ -769,9 +777,7 @@ async function checkDevice() {
   } else {
     elements.depthScan.disabled = true;
     elements.depthScan.textContent = 'Depth scan unavailable here';
-    elements.depthStatus.textContent = /iPhone|iPad|iPod/i.test(navigator.userAgent)
-      ? 'iPhone browsers do not provide the WebXR live AR this scan needs. A 13 Pro has LiDAR, but this website still cannot access it; the base iPhone 13 has no LiDAR. Use the camera trail or a saved scan.'
-      : `${result.message} Choose a saved depth map or use the phone-camera trail.`;
+    elements.depthStatus.textContent = `${result.message} A connected camera may provide video without depth or camera tracking. Use a compatible sensor/runtime or import a supported point-cloud map.`;
   }
   elements.phoneScan.disabled = !navigator.mediaDevices?.getUserMedia;
   if (elements.phoneScan.disabled) elements.phoneScan.textContent = 'Camera unavailable in this browser';

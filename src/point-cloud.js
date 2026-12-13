@@ -1,5 +1,6 @@
 const MAX_VERTICES = 100_000;
 const MAX_ABS_COORDINATE = 10_000;
+const MAX_LAS_COORDINATE = 1_000_000_000;
 const PROPERTY_TYPES = {
   char: ['getInt8', 1], int8: ['getInt8', 1],
   uchar: ['getUint8', 1], uint8: ['getUint8', 1],
@@ -117,6 +118,49 @@ export function parsePointCloud(text, filename = 'scan.xyz') {
 
 export function parsePointCloudBuffer(buffer, filename = 'scan.ply') {
   if (!(buffer instanceof ArrayBuffer) || buffer.byteLength === 0) throw new Error('This scan file is empty.');
-  if (!filename.toLowerCase().endsWith('.ply')) throw new Error('Binary point-cloud import currently supports PLY files.');
+  const lowerName = filename.toLowerCase();
+  if (lowerName.endsWith('.las')) return readLas(buffer);
+  if (!lowerName.endsWith('.ply')) throw new Error('Binary point-cloud import currently supports PLY and LAS files.');
   return readBinaryPly(buffer);
+}
+
+const LAS_MIN_RECORD_LENGTH = [20, 28, 26, 34, 57, 63, 30, 36, 38, 59, 67];
+
+function readLas(buffer) {
+  const data = new DataView(buffer);
+  const signature = new TextDecoder().decode(new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength)));
+  if (signature !== 'LASF') throw new Error('This is not a LAS LiDAR point-cloud file.');
+  if (buffer.byteLength < 227) throw new Error('The LAS header is incomplete.');
+  const major = data.getUint8(24), minor = data.getUint8(25);
+  if (major !== 1 || minor > 4) throw new Error('Use an uncompressed LAS 1.0–1.4 file.');
+  const headerSize = data.getUint16(94, true);
+  const pointOffset = data.getUint32(96, true);
+  const formatByte = data.getUint8(104);
+  if (formatByte & 0xc0) throw new Error('Compressed or reserved LAS point formats are not supported. Use an uncompressed .las export.');
+  const pointFormat = formatByte & 0x3f;
+  if (pointFormat > 10 || (pointFormat >= 6 && minor < 4)) throw new Error('This LAS point record format is not supported. Export LAS point format 0–10.');
+  const recordLength = data.getUint16(105, true);
+  if (recordLength < LAS_MIN_RECORD_LENGTH[pointFormat]) throw new Error('The LAS point records are shorter than the declared format.');
+  if (headerSize < 227 || pointOffset < headerSize || pointOffset > buffer.byteLength) throw new Error('The LAS point-data offset is invalid.');
+
+  let pointCount = BigInt(data.getUint32(107, true));
+  if (minor >= 4 && headerSize >= 375 && buffer.byteLength >= 255) {
+    const extendedCount = data.getBigUint64(247, true);
+    if (extendedCount > 0n) pointCount = extendedCount;
+  }
+  if (pointCount < 1n || pointCount > BigInt(MAX_VERTICES)) throw new Error(`LAS must contain between 1 and ${MAX_VERTICES.toLocaleString()} points.`);
+  const count = Number(pointCount);
+  if (pointOffset + count * recordLength > buffer.byteLength) throw new Error('The LAS file ends before all declared point records are present.');
+
+  const scales = [131, 139, 147].map(offset => data.getFloat64(offset, true));
+  const offsets = [155, 163, 171].map(offset => data.getFloat64(offset, true));
+  if (!scales.every(value => Number.isFinite(value) && value > 0) || !offsets.every(Number.isFinite)) throw new Error('The LAS scale or offset values are invalid.');
+  const points = [];
+  for (let index = 0; index < count; index += 1) {
+    const base = pointOffset + index * recordLength;
+    const values = [0, 1, 2].map(axis => data.getInt32(base + axis * 4, true) * scales[axis] + offsets[axis]);
+    if (!values.every(Number.isFinite) || values.some(value => Math.abs(value) > MAX_LAS_COORDINATE)) throw new Error(`LAS point ${index + 1} has invalid coordinates.`);
+    points.push({ x: values[0], y: values[1], z: values[2] });
+  }
+  return points;
 }

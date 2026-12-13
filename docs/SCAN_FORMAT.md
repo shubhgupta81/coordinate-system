@@ -1,8 +1,10 @@
 # Coordinate scan interchange format
 
-The website can import a `fieldnote.scan.v1` JSON map. The schema name is retained for compatibility with maps already exported by the first scanner build. A saved project map can come from a supported WebXR depth scanner or from the regular-camera trail tool.
+The website can import a `fieldnote.scan.v1` JSON map. The schema name is retained for compatibility with maps already exported by the first scanner build. A saved project map can come from a compatible live depth scan or from the regular-camera trail tool.
 
-The website can also import point clouds in ASCII or binary PLY, XYZ, CSV, or TXT. Points must be finite X/Y/Z values in meters, using a local X-right, Y-forward, Z-up frame. PLY vertices need named `x`, `y`, and `z` properties; vertex list properties are not supported. Delimited files may have an `x,y,z` header or three coordinate columns. Files are limited to 10 MB and 100,000 points. Other scanner formats, units, and axis conventions must be converted before import; a filename extension alone does not guarantee compatibility.
+The website can also import point clouds in uncompressed LAS 1.0–1.4, ASCII or binary PLY, XYZ, CSV, or TXT. LAS imports read the XYZ fields from point formats 0–10; compressed LAZ is not supported. Points must be finite XYZ values in meters. PLY vertices need named `x`, `y`, and `z` properties; vertex list properties are not supported. Delimited files may have an `x,y,z` header or three coordinate columns. Files are limited to 10 MB and 100,000 points. Other scanner formats, units, and axis conventions must be converted before import; a filename extension alone does not guarantee compatibility.
+
+RGB photos and ordinary video are not point-cloud files. A future depth-media importer would need per-pixel depth, camera calibration, depth units, timestamps, and camera poses for every frame. Since these recordings are vendor-specific, upload support must be implemented and verified against a named sensor and real sample file. A file that contains only color frames cannot produce a metric 3D map on its own.
 
 Point-cloud imports become sparse observed map cells. The route finder can connect observed, unblocked cells without asking the user to confirm every cell individually. Unknown and blocked cells remain unavailable. A point cloud does not identify safe ground, hazards, or walkable surfaces, so its animated route is only a map preview.
 

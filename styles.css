@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
   color: #17191e;
   background: #fff;
   font-synthesis: none;
@@ -46,7 +46,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
 .color-dot, .privacy-note i, .camera-live-dot { width: 7px; height: 7px; flex: none; display: inline-block; border-radius: 50%; background: linear-gradient(135deg, #68a7ed, #a991e5 56%, #e8a27f); }
 .hero h1 { max-width: 590px; margin: 22px 0 17px; font-size: clamp(43px, 5.5vw, 69px); font-weight: 600; line-height: 1.02; letter-spacing: -.072em; }
 .gradient-ink { color: transparent; background: linear-gradient(105deg, #4f82d9 4%, #8d7bd5 50%, #d48c9a 76%, #df9b70 100%); -webkit-background-clip: text; background-clip: text; }
-.script-highlight { color: transparent; background: linear-gradient(105deg, #638bcf 2%, #9b83ce 49%, #d49592 82%, #ce9b72); -webkit-background-clip: text; background-clip: text; font-family: 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Brush Script MT', cursive; font-weight: 500; font-style: italic; letter-spacing: -.045em; }
+.script-highlight { color: transparent; background: linear-gradient(105deg, #638bcf 2%, #9b83ce 49%, #d49592 82%, #ce9b72); -webkit-background-clip: text; background-clip: text; font-family: 'Segoe Script', 'Brush Script MT', cursive; font-weight: 500; font-style: italic; letter-spacing: -.045em; }
 .hero-copy > p:not(.eyebrow) { max-width: 475px; margin: 0; color: #616a75; font-size: 13px; line-height: 1.7; }
 .hero-note { margin: 11px 0 0 3px; display: block; color: #75808e; font: 8px var(--mono); letter-spacing: .045em; }
 .button { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 15px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; cursor: pointer; font-size: 10px; font-weight: 600; transition: background .18s ease, border-color .18s ease, transform .18s ease; }

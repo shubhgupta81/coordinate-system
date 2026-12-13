@@ -4,9 +4,11 @@ These rules apply before changes are published to GitHub Pages.
 
 ## Sensor and privacy rules
 
-- Never label a simulated grid, webcam preview, or imported point set as a live depth scan.
-- Ask for camera access only after the user taps **Start live scan** or opens the explicit live preview.
+- Never label a webcam stream, RGB photo/video, or imported point set as live depth.
+- Ask for camera access only after the user taps **Start camera trail** or **Start depth scan**.
 - A regular-camera trail must use only distances and directions entered by the user. It can be saved after one checkpoint, including a one-cell partial map. Do not infer scale, elevation, position, or obstacles from pixels; label height unknown and explain that only the entered trail is represented.
+- Do not claim a generic USB sensor works as a depth camera unless the selected driver/runtime exposes calibrated depth and tracking data. Identify a target model and verify real input before adding a sensor-specific adapter.
+- Do not process photo or video color frames as metric depth. A depth-media importer needs depth values, calibration, units, timestamps, and poses, and must be verified against a real sample from a named sensor.
 - A depth section can be saved after the first valid point, without forcing a minimum area size. Ask whether the user wants to continue scanning or finish and process the map.
 - Process scan data on the device. Do not upload images, depth frames, or coordinates to a server.
 - Stop the AR session and release camera resources when the user ends a scan or leaves the scan screen.
@@ -32,4 +34,4 @@ These rules apply before changes are published to GitHub Pages.
 - Check that camera streams stop on close/page exit and that the depth scan retains visible save controls while active.
 - Make one atomic commit only after the complete local change passes its checks.
 - A physical sensor claim requires a run on the named device and browser. Unit tests do not count as a hardware test.
-- Do not publish native iOS scanner code until it builds with Xcode. This workspace currently lacks Xcode.
+- Show that route-over-footage requires frame poses and calibration; until these exist, keep the output labeled as an animated map preview.

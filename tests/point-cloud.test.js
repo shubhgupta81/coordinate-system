@@ -2,6 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePointCloud, parsePointCloudBuffer } from '../src/point-cloud.js';
 
+function makeLas(points) {
+  const headerSize = 227, recordLength = 20;
+  const buffer = new ArrayBuffer(headerSize + points.length * recordLength);
+  const bytes = new Uint8Array(buffer);
+  bytes.set(new TextEncoder().encode('LASF'));
+  const data = new DataView(buffer);
+  data.setUint8(24, 1); data.setUint8(25, 2);
+  data.setUint16(94, headerSize, true); data.setUint32(96, headerSize, true);
+  data.setUint8(104, 0); data.setUint16(105, recordLength, true); data.setUint32(107, points.length, true);
+  [131, 139, 147].forEach(offset => data.setFloat64(offset, 0.01, true));
+  [155, 163, 171].forEach((offset, axis) => data.setFloat64(offset, (axis + 1) * 100, true));
+  points.forEach((point, index) => point.forEach((value, axis) => data.setInt32(headerSize + index * recordLength + axis * 4, value, true)));
+  return buffer;
+}
+
 test('reads an XYZ CSV with a header', () => {
   assert.deepEqual(parsePointCloud('x,y,z\n0.1,0.2,0.3\n1,2,3', 'map.csv'), [
     { x: 0.1, y: 0.2, z: 0.3 }, { x: 1, y: 2, z: 3 }
@@ -31,6 +46,19 @@ test('reads binary little-endian PLY points without loading them as text', () =>
   assert.deepEqual(parsePointCloudBuffer(buffer, 'scan.ply'), [
     { x: 1, y: 2, z: 3 }, { x: -1.5, y: 0.25, z: 4 }
   ]);
+});
+
+test('reads uncompressed LAS points using the declared scale and offsets', () => {
+  assert.deepEqual(parsePointCloudBuffer(makeLas([[100, 200, 300], [-100, 0, 100]]), 'scan.las'), [
+    { x: 101, y: 202, z: 303 }, { x: 99, y: 200, z: 301 }
+  ]);
+});
+
+test('rejects compressed LAS and invalid LAS point records', () => {
+  const compressed = makeLas([[1, 2, 3]]);
+  new DataView(compressed).setUint8(104, 0x80);
+  assert.throws(() => parsePointCloudBuffer(compressed, 'scan.las'), /Compressed/);
+  assert.throws(() => parsePointCloudBuffer(new ArrayBuffer(64), 'scan.las'), /not a LAS/);
 });
 
 test('rejects text-decoded binary PLY and non-metric or malformed coordinates', () => {
