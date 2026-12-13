@@ -154,7 +154,7 @@ export function initHeroEffects() {
   resize();
 
   if (reducedMotion.matches) return;
-  const depthCards = [...document.querySelectorAll('.hero-graphic, .scan-option, .map-card, .map-tools, .story-art, .workflow-steps article, .how-grid article')];
+  const depthCards = [...document.querySelectorAll('.scan-option, .map-card, .map-tools, .story-art, .workflow-steps article, .how-grid article')];
   let scrollFrame = 0;
   const updateDepth = () => {
     scrollFrame = 0;
