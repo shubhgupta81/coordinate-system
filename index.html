@@ -21,9 +21,6 @@
 
   <main id="top">
     <section class="hero">
-      <div class="hero-aurora is-thinking" id="thinkingAurora" aria-hidden="true">
-        <div class="aurora-cloud"><span class="aurora-blob aurora-blob-blue"></span><span class="aurora-blob aurora-blob-cyan"></span><span class="aurora-blob aurora-blob-violet"></span><span class="aurora-blob aurora-blob-coral"></span></div>
-      </div>
       <div class="hero-copy">
         <p class="eyebrow"><span class="color-dot" aria-hidden="true"></span> YOUR SPACE, IN SIMPLE STEPS</p>
         <h1>Know your space.<br><em class="script-highlight">See your way through.</em></h1>
@@ -153,7 +150,7 @@
     </section>
 
     <section class="route-story section scroll-reveal">
-      <div class="story-art" aria-hidden="true"><span class="story-orbit orbit-one"></span><span class="story-orbit orbit-two"></span><span class="story-start"></span><span class="story-route"></span><span class="story-end"></span></div>
+      <div class="story-art" aria-hidden="true"><canvas class="story-network" id="storyNetwork" aria-hidden="true"></canvas><span class="story-orbit orbit-one"></span><span class="story-orbit orbit-two"></span><span class="story-start"></span><span class="story-route"></span><span class="story-end"></span></div>
       <div><p class="eyebrow">FROM POINTS TO A PATH</p><h2>Watch your coordinates<br><em class="script-highlight">become a route.</em></h2><p>After you enter both points, the route algorithm checks the map for a connected path. A moving marker then shows that path from start to destination. You can pause, replay or scrub the animation.</p><a class="text-link" href="#mapper">Try it with a map <span aria-hidden="true">↓</span></a></div>
     </section>
 
@@ -164,7 +161,6 @@
   </main>
 
   <footer><a class="wordmark" href="#top"><span class="wordmark-mark" aria-hidden="true">⌖</span><span>COORDINATE</span></a><span>LOCAL MAPS · STUDENT PROJECT</span><a href="https://github.com/shubhgupta81/coordinate-system">View source ↗</a></footer>
-  <button class="aurora-toggle" id="auroraToggle" type="button" aria-label="Toggle thinking glow" aria-pressed="true"><span class="aurora-toggle-dot" aria-hidden="true"></span><span id="auroraToggleLabel">Thinking glow</span></button>
   <script type="module" src="./app.js"></script>
 </body>
 </html>
