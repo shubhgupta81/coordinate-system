@@ -126,9 +126,9 @@ function initCursorNetwork(surface, canvas, finePointer) {
       const surfaceRect = surface.getBoundingClientRect();
       const normalizedX = clamp(((event.clientX - surfaceRect.left) / surfaceRect.width) * 2 - 1, -1, 1);
       const normalizedY = clamp(((event.clientY - surfaceRect.top) / surfaceRect.height) * 2 - 1, -1, 1);
-      tilt.targetX = -normalizedY * 4.2;
-      tilt.targetY = normalizedX * 4.2;
-      tilt.targetZ = -Math.hypot(normalizedX, normalizedY) * 4.5;
+      tilt.targetX = -normalizedY * 14;
+      tilt.targetY = normalizedX * 16;
+      tilt.targetZ = -Math.hypot(normalizedX, normalizedY) * 10;
       surface.classList.add('is-hovering');
       scheduleTilt();
       scheduleDraw();

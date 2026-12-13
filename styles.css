@@ -54,7 +54,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
 .button-light { background: #edf2fc; color: #385592; }
 .button-light:hover:not(:disabled) { background: #e2eaf9; }
 .hero-copy > .button { margin-top: 21px; }
-.hero-graphic { --tilt-x: 0deg; --tilt-y: 0deg; --tilt-z: 0px; grid-area: map; align-self: start; min-width: 0; margin: 0; position: relative; isolation: isolate; overflow: hidden; padding: 14px; border: 1px solid #e8eaee; border-radius: 18px; background: rgb(250 251 253 / 82%); backdrop-filter: blur(8px); transform: perspective(1100px) translateZ(var(--tilt-z)) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)); transform-style: preserve-3d; backface-visibility: hidden; will-change: transform; }
+.hero-graphic { --tilt-x: 0deg; --tilt-y: 0deg; --tilt-z: 0px; grid-area: map; align-self: start; min-width: 0; margin: 0; position: relative; isolation: isolate; overflow: hidden; padding: 14px; border: 1px solid #e8eaee; border-radius: 18px; background: rgb(250 251 253 / 82%); backdrop-filter: blur(8px); transform: perspective(800px) translateZ(var(--tilt-z)) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)); transform-style: preserve-3d; backface-visibility: hidden; will-change: transform; }
 .hero-graphic::before { position: absolute; z-index: 3; inset: -1px; padding: 1px; border-radius: inherit; background: linear-gradient(132deg, #cfdef2, #e5d9ee 42%, #f0ddd6 72%, #d5e2f1); content: ''; -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
 .hero-network { position: absolute; z-index: 1; inset: 14px 14px 41px; width: calc(100% - 28px); height: calc(100% - 55px); pointer-events: none; }
 .hero-graphic svg { position: relative; z-index: 2; width: 100%; display: block; }
@@ -236,7 +236,7 @@ html.js .scroll-reveal.is-visible { opacity: 1; transform: translateY(0); }
 .route-story h2 { margin: 15px 0; font-size: clamp(32px, 4.4vw, 49px); line-height: 1.04; letter-spacing: -.06em; }
 .route-story > div:last-child > p:not(.eyebrow) { max-width: 490px; color: #5f6975; font-size: 11px; line-height: 1.75; }
 .text-link { margin-top: 10px; display: inline-flex; gap: 12px; color: #4d6aab; font-size: 10px; font-weight: 600; }
-.story-art { --tilt-x: 0deg; --tilt-y: 0deg; --tilt-z: 0px; position: relative; isolation: isolate; min-height: 290px; display: grid; place-items: center; overflow: hidden; border: 1px solid #e8ebef; border-radius: 18px; background: radial-gradient(ellipse at 48% 52%, #e8eef9 0, #f5f6fb 40%, #fbfbfc 78%); transform: perspective(1100px) translateZ(var(--tilt-z)) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)); transform-style: preserve-3d; backface-visibility: hidden; will-change: transform; }
+.story-art { --tilt-x: 0deg; --tilt-y: 0deg; --tilt-z: 0px; position: relative; isolation: isolate; min-height: 290px; display: grid; place-items: center; overflow: hidden; border: 1px solid #e8ebef; border-radius: 18px; background: radial-gradient(ellipse at 48% 52%, #e8eef9 0, #f5f6fb 40%, #fbfbfc 78%); transform: perspective(800px) translateZ(var(--tilt-z)) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)); transform-style: preserve-3d; backface-visibility: hidden; will-change: transform; }
 .story-network { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .story-art > span { z-index: 2; }
 .story-orbit { position: absolute; width: 57%; aspect-ratio: 1; border: 1px solid #cad5ec; border-radius: 50%; }
