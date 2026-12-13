@@ -1,6 +1,21 @@
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export function initHeroEffects() {
+  const aurora = document.querySelector('#thinkingAurora');
+  const auroraToggle = document.querySelector('#auroraToggle');
+  const auroraToggleLabel = document.querySelector('#auroraToggleLabel');
+  if (aurora) {
+    const setAuroraActive = active => {
+      const isActive = Boolean(active);
+      aurora.classList.toggle('is-thinking', isActive);
+      auroraToggle?.setAttribute('aria-pressed', String(isActive));
+      auroraToggle?.setAttribute('aria-label', isActive ? 'Turn off thinking glow' : 'Turn on thinking glow');
+      if (auroraToggleLabel) auroraToggleLabel.textContent = isActive ? 'Thinking glow' : 'Glow paused';
+    };
+    window.setAuroraActive = setAuroraActive;
+    auroraToggle?.addEventListener('click', () => setAuroraActive(!aurora.classList.contains('is-thinking')));
+  }
+
   const graphic = document.querySelector('.hero-graphic');
   const canvas = document.querySelector('#heroNetwork');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -77,18 +92,6 @@ export function initHeroEffects() {
         ? `rgba(115, 139, 205, ${.19 + influence * .6})`
         : 'rgba(91, 104, 121, .2)';
       context.fill();
-    }
-
-    if (pointer.active) {
-      const ring = context.createRadialGradient(pointer.x - 25, pointer.y - 30, 5, pointer.x, pointer.y, 72);
-      ring.addColorStop(0, 'rgba(119, 157, 222, .62)');
-      ring.addColorStop(.52, 'rgba(171, 142, 214, .5)');
-      ring.addColorStop(1, 'rgba(224, 163, 145, .2)');
-      context.beginPath();
-      context.arc(pointer.x, pointer.y, 54, 0, Math.PI * 2);
-      context.strokeStyle = ring;
-      context.lineWidth = 1.15;
-      context.stroke();
     }
 
     if (pointer.active) scheduleDraw();
