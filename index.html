@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Open a supported depth map, scan with a compatible sensor, or record a measured camera trail and preview a route.">
   <title>Coordinate — Make a local map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -18,15 +21,17 @@
 
   <main id="top">
     <section class="hero">
+      <div class="hero-aurora" aria-hidden="true"><span class="aurora-core"></span><span class="aurora-ribbon"></span><span class="aurora-glint"></span></div>
       <div class="hero-copy">
         <p class="eyebrow"><span class="color-dot" aria-hidden="true"></span> YOUR SPACE, IN SIMPLE STEPS</p>
         <h1>Know your space.<br><em class="script-highlight">See your way through.</em></h1>
-        <p>Bring in a scan or make a simple trail with your phone. Enter where you are and where you want to go. Coordinate builds an animated route from the mapped points.</p>
+        <p>Bring in a scan or use a regular camera to make a measured trail. Enter where you are and where you want to go. Coordinate builds an animated route from the mapped points.</p>
         <a class="button button-dark" href="#mapper">Make a map <span aria-hidden="true">↓</span></a>
         <span class="hero-note">A clear local map, one step at a time.</span>
       </div>
       <div class="hero-graphic" aria-hidden="true">
         <div class="graphic-glow"></div>
+        <canvas class="hero-network" id="heroNetwork" aria-hidden="true"></canvas>
         <svg viewBox="0 0 580 300">
           <defs><pattern id="hero-grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#9da9b7" stroke-opacity=".2"/></pattern><linearGradient id="hero-route" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#68a4e8"/><stop offset=".55" stop-color="#a291e1"/><stop offset="1" stop-color="#e5a083"/></linearGradient></defs>
           <rect width="580" height="300" fill="url(#hero-grid)"/>

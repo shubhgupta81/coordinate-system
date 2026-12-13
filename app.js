@@ -2,6 +2,7 @@ import { cellForRelativeCoordinate, coordinateForCell, findShortestPath, validat
 import { detectDepthSupport, scanPointsToGrid, startDepthScan as beginDepthScan } from './src/scanner.js';
 import { captureLumaSignature, createCameraTraceScan, frameDifference, nextCheckpoint } from './src/phone-scan.js';
 import { parsePointCloud, parsePointCloudBuffer } from './src/point-cloud.js';
+import { initHeroEffects } from './src/hero-effects.js';
 
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
@@ -823,4 +824,5 @@ window.addEventListener('pagehide', () => {
 });
 
 initScrollExperience();
+initHeroEffects();
 checkDevice();
