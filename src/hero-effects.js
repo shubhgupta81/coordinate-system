@@ -11,6 +11,34 @@ function initCursorNetwork(surface, canvas, finePointer) {
   let nodes = [];
   let pointer = { x: 0, y: 0, active: false };
   let drawFrame = 0;
+  let tiltFrame = 0;
+  const tilt = { x: 0, y: 0, z: 0, targetX: 0, targetY: 0, targetZ: 0 };
+
+  function animateTilt() {
+    tiltFrame = 0;
+    tilt.x += (tilt.targetX - tilt.x) * .22;
+    tilt.y += (tilt.targetY - tilt.y) * .22;
+    tilt.z += (tilt.targetZ - tilt.z) * .22;
+
+    surface.style.setProperty('--tilt-x', `${tilt.x.toFixed(2)}deg`);
+    surface.style.setProperty('--tilt-y', `${tilt.y.toFixed(2)}deg`);
+    surface.style.setProperty('--tilt-z', `${tilt.z.toFixed(2)}px`);
+
+    const remaining = Math.abs(tilt.targetX - tilt.x) + Math.abs(tilt.targetY - tilt.y) + Math.abs(tilt.targetZ - tilt.z);
+    if (remaining > .04) tiltFrame = requestAnimationFrame(animateTilt);
+    else {
+      tilt.x = tilt.targetX;
+      tilt.y = tilt.targetY;
+      tilt.z = tilt.targetZ;
+      surface.style.setProperty('--tilt-x', `${tilt.x.toFixed(2)}deg`);
+      surface.style.setProperty('--tilt-y', `${tilt.y.toFixed(2)}deg`);
+      surface.style.setProperty('--tilt-z', `${tilt.z.toFixed(2)}px`);
+    }
+  }
+
+  function scheduleTilt() {
+    if (!tiltFrame) tiltFrame = requestAnimationFrame(animateTilt);
+  }
 
   function draw() {
     drawFrame = 0;
@@ -95,12 +123,23 @@ function initCursorNetwork(surface, canvas, finePointer) {
     surface.addEventListener('pointermove', event => {
       const rect = canvas.getBoundingClientRect();
       pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top, active: true };
+      const surfaceRect = surface.getBoundingClientRect();
+      const normalizedX = clamp(((event.clientX - surfaceRect.left) / surfaceRect.width) * 2 - 1, -1, 1);
+      const normalizedY = clamp(((event.clientY - surfaceRect.top) / surfaceRect.height) * 2 - 1, -1, 1);
+      tilt.targetX = -normalizedY * 4.2;
+      tilt.targetY = normalizedX * 4.2;
+      tilt.targetZ = -Math.hypot(normalizedX, normalizedY) * 4.5;
       surface.classList.add('is-hovering');
+      scheduleTilt();
       scheduleDraw();
     });
     surface.addEventListener('pointerleave', () => {
       pointer.active = false;
+      tilt.targetX = 0;
+      tilt.targetY = 0;
+      tilt.targetZ = 0;
       surface.classList.remove('is-hovering');
+      scheduleTilt();
       if (drawFrame) cancelAnimationFrame(drawFrame);
       drawFrame = 0;
       draw();
