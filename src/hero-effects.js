@@ -1,8 +1,8 @@
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-function initCursorNetwork(surface, canvas, finePointer) {
+function initCursorNetwork(surface, canvas, tiltTarget, finePointer) {
   const context = canvas?.getContext('2d');
-  if (!surface || !canvas || !context) return;
+  if (!surface || !canvas || !tiltTarget || !context) return;
 
   let width = 0;
   let height = 0;
@@ -12,6 +12,7 @@ function initCursorNetwork(surface, canvas, finePointer) {
   let pointer = { x: 0, y: 0, active: false };
   let drawFrame = 0;
   let tiltFrame = 0;
+  let pointerSurfaceRect = null;
   const tilt = { x: 0, y: 0, z: 0, targetX: 0, targetY: 0, targetZ: 0 };
 
   function animateTilt() {
@@ -20,9 +21,9 @@ function initCursorNetwork(surface, canvas, finePointer) {
     tilt.y += (tilt.targetY - tilt.y) * .22;
     tilt.z += (tilt.targetZ - tilt.z) * .22;
 
-    surface.style.setProperty('--tilt-x', `${tilt.x.toFixed(2)}deg`);
-    surface.style.setProperty('--tilt-y', `${tilt.y.toFixed(2)}deg`);
-    surface.style.setProperty('--tilt-z', `${tilt.z.toFixed(2)}px`);
+    tiltTarget.style.setProperty('--tilt-x', `${tilt.x.toFixed(2)}deg`);
+    tiltTarget.style.setProperty('--tilt-y', `${tilt.y.toFixed(2)}deg`);
+    tiltTarget.style.setProperty('--tilt-z', `${tilt.z.toFixed(2)}px`);
 
     const remaining = Math.abs(tilt.targetX - tilt.x) + Math.abs(tilt.targetY - tilt.y) + Math.abs(tilt.targetZ - tilt.z);
     if (remaining > .04) tiltFrame = requestAnimationFrame(animateTilt);
@@ -30,9 +31,9 @@ function initCursorNetwork(surface, canvas, finePointer) {
       tilt.x = tilt.targetX;
       tilt.y = tilt.targetY;
       tilt.z = tilt.targetZ;
-      surface.style.setProperty('--tilt-x', `${tilt.x.toFixed(2)}deg`);
-      surface.style.setProperty('--tilt-y', `${tilt.y.toFixed(2)}deg`);
-      surface.style.setProperty('--tilt-z', `${tilt.z.toFixed(2)}px`);
+      tiltTarget.style.setProperty('--tilt-x', `${tilt.x.toFixed(2)}deg`);
+      tiltTarget.style.setProperty('--tilt-y', `${tilt.y.toFixed(2)}deg`);
+      tiltTarget.style.setProperty('--tilt-z', `${tilt.z.toFixed(2)}px`);
     }
   }
 
@@ -120,21 +121,25 @@ function initCursorNetwork(surface, canvas, finePointer) {
   }
 
   if (finePointer.matches) {
+    surface.addEventListener('pointerenter', () => {
+      pointerSurfaceRect = surface.getBoundingClientRect();
+    });
     surface.addEventListener('pointermove', event => {
-      const rect = canvas.getBoundingClientRect();
-      pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top, active: true };
-      const surfaceRect = surface.getBoundingClientRect();
-      const normalizedX = clamp(((event.clientX - surfaceRect.left) / surfaceRect.width) * 2 - 1, -1, 1);
-      const normalizedY = clamp(((event.clientY - surfaceRect.top) / surfaceRect.height) * 2 - 1, -1, 1);
-      tilt.targetX = -normalizedY * 14;
-      tilt.targetY = normalizedX * 16;
-      tilt.targetZ = -Math.hypot(normalizedX, normalizedY) * 10;
+      pointerSurfaceRect ??= surface.getBoundingClientRect();
+      const canvasRect = canvas.getBoundingClientRect();
+      pointer = { x: event.clientX - canvasRect.left, y: event.clientY - canvasRect.top, active: true };
+      const normalizedX = clamp(((event.clientX - pointerSurfaceRect.left) / pointerSurfaceRect.width) * 2 - 1, -1, 1);
+      const normalizedY = clamp(((event.clientY - pointerSurfaceRect.top) / pointerSurfaceRect.height) * 2 - 1, -1, 1);
+      tilt.targetX = -normalizedY * 5.5;
+      tilt.targetY = normalizedX * 6.5;
+      tilt.targetZ = -Math.hypot(normalizedX, normalizedY) * 4.5;
       surface.classList.add('is-hovering');
       scheduleTilt();
       scheduleDraw();
     });
     surface.addEventListener('pointerleave', () => {
       pointer.active = false;
+      pointerSurfaceRect = null;
       tilt.targetX = 0;
       tilt.targetY = 0;
       tilt.targetZ = 0;
@@ -153,6 +158,6 @@ function initCursorNetwork(surface, canvas, finePointer) {
 
 export function initHeroEffects() {
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
-  initCursorNetwork(document.querySelector('.hero-graphic'), document.querySelector('#heroNetwork'), finePointer);
-  initCursorNetwork(document.querySelector('.story-art'), document.querySelector('#storyNetwork'), finePointer);
+  initCursorNetwork(document.querySelector('.hero-graphic'), document.querySelector('#heroNetwork'), document.querySelector('.hero-graphic-card'), finePointer);
+  initCursorNetwork(document.querySelector('.story-art'), document.querySelector('#storyNetwork'), document.querySelector('.story-art-surface'), finePointer);
 }
