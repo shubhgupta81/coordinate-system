@@ -69,3 +69,27 @@ test('resolves entered XYZ coordinates relative to the selected origin cell', ()
   assert.equal(cellForRelativeCoordinate(scan, origin, { x: 99, y: 2, z: 0 }), null);
   assert.equal(cellForRelativeCoordinate(scan, origin, { x: 1, y: 2, z: 3 }), null);
 });
+
+test('supports rectangular cell dimensions and large kilometer-scale grids', () => {
+  const rect = {
+    schema: 'fieldnote.scan.v1',
+    units: 'm',
+    frame: { x: 'right', y: 'forward', z: 'up' },
+    cellSize: 250,
+    cellSizeY: 500,
+    origin: { x: 0, y: 0, z: 0 },
+    width: 4,
+    height: 2,
+    cells: [
+      { x: 0, y: 0, z: 0, observed: true, walkable: true, blocked: false },
+      { x: 1, y: 0, z: 0, observed: true, walkable: true, blocked: false },
+      { x: 0, y: 1, z: 0, observed: true, walkable: true, blocked: false },
+      { x: 1, y: 1, z: 0, observed: true, walkable: true, blocked: false }
+    ]
+  };
+  assert.equal(validateScan(rect), rect);
+  assert.deepEqual(coordinateForCell(rect, { x: 1, y: 1 }), { x: 375, y: 750, z: 0 });
+  const route = findShortestPath(rect, { x: 0, y: 0 }, { x: 1, y: 1 });
+  assert.ok(route);
+  assert.ok(Math.abs(route.distanceMeters - Math.hypot(250, 500)) < 1e-8);
+});

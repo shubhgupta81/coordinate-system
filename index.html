@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Italianno&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=tilt-second-4">
+  <link rel="stylesheet" href="./styles.css?v=image-grid-2">
 </head>
 <body>
   <div class="scroll-progress" aria-hidden="true"><span id="scrollProgressBar"></span></div>
@@ -64,10 +64,10 @@
             <div class="option-icon icon-file" aria-hidden="true">↥</div>
             <p class="option-number">OPTION 01</p>
             <h3>Upload a saved map</h3>
-            <p>Open Coordinate JSON, uncompressed LAS, ASCII or binary PLY, XYZ, CSV, or TXT point clouds. Coordinates must be in metres.</p>
-            <label class="button button-outline option-button" for="scanFile">Choose scan file <span aria-hidden="true">↑</span></label>
-            <input id="scanFile" type="file" accept="application/json,.json,.las,.laz,.ply,.xyz,.csv,.txt,video/*,image/*,.bag,.db3" hidden>
-            <p class="option-status">Photos and videos can be selected, but need a sensor-specific depth and pose reader. Supported map files are listed above.</p>
+            <p>Open Coordinate JSON, LAS, PLY, XYZ, CSV, or TXT point clouds, or upload an area photo to generate a 1 m–10 km coordinate grid.</p>
+            <label class="button button-outline option-button" for="scanFile">Choose scan or photo <span aria-hidden="true">↑</span></label>
+            <input id="scanFile" type="file" accept="application/json,.json,.las,.laz,.ply,.xyz,.csv,.txt,image/*,video/*,.bag,.db3" hidden>
+            <p class="option-status" id="fileStatus">Photos open the coordinate-grid builder; videos still require depth frames and poses.</p>
           </article>
 
           <article class="scan-option">
@@ -85,9 +85,90 @@
             <h3>Use a regular camera</h3>
             <p>Start at the place you want as zero. Add short trail sections using measured distance and direction. Height is not measured.</p>
             <button class="button button-dark option-button" id="phoneScan">Start camera trail <span aria-hidden="true">↗</span></button>
-            <p class="option-status">The camera shows the view; your measurements set the trail coordinates.</p>
+            <p class="option-status" id="phoneStatus">The camera shows the view; your measurements set the trail coordinates.</p>
+          </article>
+
+          <article class="scan-option scan-option-image">
+            <div class="option-icon icon-image" aria-hidden="true">⊞</div>
+            <p class="option-number">OPTION 04</p>
+            <h3>Create grid from image</h3>
+            <p>Upload a mountain, satellite, or area photograph. Set units from 1 m up to 10 km to map a coordinate grid directly onto the image.</p>
+            <label class="button button-dark option-button" for="imageGridFile">Upload area image <span aria-hidden="true">↑</span></label>
+            <input id="imageGridFile" type="file" accept="image/*" hidden>
+            <p class="option-status" id="imageGridStatus">Returns the same image with scaled coordinate axes, grid lines, and route preview.</p>
           </article>
         </div>
+
+        <section class="image-grid-panel" id="imageGridPanel" hidden aria-label="Configure image coordinate grid">
+          <div class="capture-heading">
+            <div>
+              <p class="eyebrow">DIRECT COORDINATE GRID</p>
+              <h3>Set area units on your image</h3>
+              <p id="imageGridSummary">Choose the real-world span for this image from 1 m up to 10 km.</p>
+            </div>
+            <button class="icon-button" id="closeImageGrid" type="button" aria-label="Close image grid setup">×</button>
+          </div>
+          <div class="image-grid-layout">
+            <div class="image-preview-box">
+              <img id="imagePreviewImg" alt="Uploaded area preview">
+              <div class="image-preview-meta" id="imagePreviewMeta">—</div>
+            </div>
+            <form class="image-grid-form" id="imageGridForm">
+              <div class="preset-group">
+                <span class="field-title">Quick area scale (1 m – 10 km)</span>
+                <div class="preset-pills" id="areaPresets">
+                  <button type="button" class="preset-pill" data-width="1" data-height="1" data-unit="m">1 m × 1 m</button>
+                  <button type="button" class="preset-pill" data-width="10" data-height="10" data-unit="m">10 m × 10 m</button>
+                  <button type="button" class="preset-pill" data-width="100" data-height="100" data-unit="m">100 m × 100 m</button>
+                  <button type="button" class="preset-pill" data-width="500" data-height="500" data-unit="m">500 m × 500 m</button>
+                  <button type="button" class="preset-pill active" data-width="1" data-height="1" data-unit="km">1 km × 1 km</button>
+                  <button type="button" class="preset-pill" data-width="5" data-height="5" data-unit="km">5 km × 5 km</button>
+                  <button type="button" class="preset-pill" data-width="10" data-height="10" data-unit="km">10 km × 10 km</button>
+                </div>
+              </div>
+              <div class="grid-inputs-row">
+                <label class="grid-field">
+                  <span>Unit</span>
+                  <select id="areaUnit" aria-label="Coordinate unit">
+                    <option value="km" selected>Kilometers (km)</option>
+                    <option value="m">Meters (m)</option>
+                  </select>
+                </label>
+                <label class="grid-field">
+                  <span>Width (X)</span>
+                  <div class="unit-input"><input id="areaWidth" type="number" inputmode="decimal" min="0.001" max="10000" step="any" value="1" required><em data-area-unit>km</em></div>
+                </label>
+                <label class="grid-field">
+                  <span>Height (Y)</span>
+                  <div class="unit-input"><input id="areaHeight" type="number" inputmode="decimal" min="0.001" max="10000" step="any" value="1" required><em data-area-unit>km</em></div>
+                </label>
+                <label class="grid-field">
+                  <span>Grid divisions</span>
+                  <select id="gridDivisions" aria-label="Grid divisions">
+                    <option value="10">10 × 10 coarse</option>
+                    <option value="16">16 × 16 medium</option>
+                    <option value="20" selected>20 × 20 standard</option>
+                    <option value="25">25 × 25 detailed</option>
+                    <option value="40">40 × 40 fine</option>
+                  </select>
+                </label>
+              </div>
+              <div class="grid-options-row">
+                <label class="aspect-toggle"><input id="matchImageAspect" type="checkbox"> Match image aspect ratio automatically</label>
+                <label class="ref-elev-field">
+                  <span>Reference elevation (optional)</span>
+                  <div class="unit-input"><input id="refElevation" type="number" inputmode="decimal" min="-500" max="10000" step="1" placeholder="e.g. 3162"><em>m</em></div>
+                </label>
+              </div>
+              <p class="grid-calc-note" id="gridCalcNote" aria-live="polite">20 × 20 grid · 50 m × 50 m per square · range 1 m to 10 km</p>
+              <p class="grid-form-error" id="gridFormError" hidden role="alert"></p>
+              <div class="grid-form-actions">
+                <label class="button button-outline" for="imageGridFile">Change image</label>
+                <button type="submit" class="button button-dark" id="generateImageGrid">Create coordinate grid on image →</button>
+              </div>
+            </form>
+          </div>
+        </section>
 
         <section class="capture-panel" id="capturePanel" hidden aria-label="Active scan">
           <div class="capture-heading"><div><p class="eyebrow" id="captureMode">CAMERA SCAN</p><h3 id="captureTitle">Scan this area</h3><p id="captureDescription">Move slowly. Save a section whenever you need.</p></div><button class="icon-button" id="closeCapture" aria-label="Close camera">×</button></div>
@@ -112,11 +193,27 @@
         </section>
 
         <section class="map-section" id="mapSection" hidden aria-label="Processed coordinate map">
-          <div class="map-heading"><div><p class="eyebrow">MAP READY</p><h2 id="mapTitle">Your area is mapped</h2><p class="section-lede" id="mapMeta">Choose your starting point to set the map origin.</p></div><button class="button button-outline" id="saveMap" disabled>Save map <span aria-hidden="true">↓</span></button></div>
+          <div class="map-heading">
+            <div><p class="eyebrow">MAP READY</p><h2 id="mapTitle">Your area is mapped</h2><p class="section-lede" id="mapMeta">Choose your starting point to set the map origin.</p></div>
+            <div class="map-heading-actions">
+              <button class="button button-outline" id="adjustImageGrid" type="button" hidden>Edit grid units</button>
+              <button class="button button-light" id="downloadGridImage" type="button" hidden>Download grid image <span aria-hidden="true">↓</span></button>
+              <button class="button button-outline" id="saveMap" disabled>Save map <span aria-hidden="true">↓</span></button>
+            </div>
+          </div>
           <div class="map-layout">
             <div class="map-card">
+              <div class="image-map-toolbar" id="imageMapToolbar" hidden>
+                <div class="click-mode-group" role="group" aria-label="Map click mode">
+                  <span>Click image to:</span>
+                  <button type="button" class="mode-pill active" data-click-mode="start" aria-pressed="true">Set start</button>
+                  <button type="button" class="mode-pill" data-click-mode="target" aria-pressed="false">Set destination</button>
+                  <button type="button" class="mode-pill" data-click-mode="block" aria-pressed="false">Mark obstacle</button>
+                </div>
+                <span class="cursor-readout" id="cursorReadout">Click anywhere on the grid to place start &amp; destination</span>
+              </div>
               <div class="map-stage" id="mapStage"><svg id="mapSvg" viewBox="0 0 720 480" role="img" aria-label="Mapped area and route preview"></svg><div class="map-empty" id="mapEmpty"><span aria-hidden="true">⌖</span><strong>Map preview</strong><p>Your saved area will appear here.</p></div></div>
-              <div class="map-legend"><span><i class="legend-path"></i>Captured points</span><span><i class="legend-origin"></i>Start</span><span><i class="legend-target"></i>Destination</span><span><i class="legend-route"></i>Route line</span></div>
+              <div class="map-legend"><span><i class="legend-path"></i>Captured points</span><span><i class="legend-origin"></i>Start</span><span><i class="legend-target"></i>Destination</span><span><i class="legend-route"></i>Route line</span><span id="legendBlocked" hidden><i class="legend-blocked"></i>Blocked cell</span></div>
               <div class="route-preview" id="routePreview" hidden><div class="route-preview-heading"><div><strong>Your route animation</strong><span>The marker follows the calculated path across this map.</span></div><span id="previewReadout">0%</span></div><div class="preview-controls"><button class="button button-dark" id="playRoute" disabled>Pause</button><button class="button button-outline" id="restartRoute" disabled>Replay</button><label class="visually-hidden" for="routeProgress">Route animation position</label><input id="routeProgress" type="range" min="0" max="1000" value="0" disabled></div></div>
             </div>
             <aside class="map-tools">
@@ -124,16 +221,16 @@
               <fieldset class="destination-form coordinate-form" id="startForm" disabled>
                 <legend><span>01</span> Where are you now?</legend>
                 <p class="coordinate-help" id="startHelp">Enter your current point using the map values.</p>
-                <label>X coordinate <small>X</small><span><input id="startX" type="number" inputmode="decimal" step="0.5" placeholder="X value" aria-label="Starting point X coordinate"> m</span></label>
-                <label>Y coordinate <small>Y</small><span><input id="startY" type="number" inputmode="decimal" step="0.5" placeholder="Y value" aria-label="Starting point Y coordinate"> m</span></label>
-                <label>Z elevation <small>Z</small><span><input id="startZ" type="number" inputmode="decimal" step="0.1" placeholder="Z value" aria-label="Starting point Z elevation"> m</span></label>
+                <label>X coordinate <small>X</small><span><input id="startX" type="number" inputmode="decimal" step="any" placeholder="X value" aria-label="Starting point X coordinate"> <em class="unit-tag" data-coord-unit>m</em></span></label>
+                <label>Y coordinate <small>Y</small><span><input id="startY" type="number" inputmode="decimal" step="any" placeholder="Y value" aria-label="Starting point Y coordinate"> <em class="unit-tag" data-coord-unit>m</em></span></label>
+                <label>Z elevation <small>Z</small><span><input id="startZ" type="number" inputmode="decimal" step="0.1" placeholder="Z value" aria-label="Starting point Z elevation"> <em class="unit-tag">m</em></span></label>
               </fieldset>
               <fieldset class="destination-form coordinate-form" id="destinationForm" disabled>
                 <legend><span>02</span> Where do you want to go?</legend>
                 <p class="coordinate-help" id="zHelp">Enter the destination values shown on your map.</p>
-                <label>X coordinate <small>X</small><span><input id="targetX" type="number" inputmode="decimal" step="0.5" placeholder="X value" aria-label="Destination X coordinate"> m</span></label>
-                <label>Y coordinate <small>Y</small><span><input id="targetY" type="number" inputmode="decimal" step="0.5" placeholder="Y value" aria-label="Destination Y coordinate"> m</span></label>
-                <label>Z elevation <small>Z</small><span><input id="targetZ" type="number" inputmode="decimal" step="0.1" placeholder="Z value" aria-label="Destination Z elevation"> m</span></label>
+                <label>X coordinate <small>X</small><span><input id="targetX" type="number" inputmode="decimal" step="any" placeholder="X value" aria-label="Destination X coordinate"> <em class="unit-tag" data-coord-unit>m</em></span></label>
+                <label>Y coordinate <small>Y</small><span><input id="targetY" type="number" inputmode="decimal" step="any" placeholder="Y value" aria-label="Destination Y coordinate"> <em class="unit-tag" data-coord-unit>m</em></span></label>
+                <label>Z elevation <small>Z</small><span><input id="targetZ" type="number" inputmode="decimal" step="0.1" placeholder="Z value" aria-label="Destination Z elevation"> <em class="unit-tag">m</em></span></label>
               </fieldset>
               <button class="button button-dark route-button" id="routeButton" disabled>Create route animation →</button>
               <div class="route-processing" id="routeProcessing" hidden aria-live="polite"><span class="processing-orbit" aria-hidden="true"></span><div><strong>Finding your route</strong><p id="processingStatus">Reading your map…</p><progress id="processingProgress" max="100" value="0">0%</progress><small id="processingCount">Checking captured points</small></div></div>
@@ -158,11 +255,11 @@
 
     <section class="limits section scroll-reveal" id="limits">
       <div class="section-heading"><p class="eyebrow">ABOUT ACCURACY</p><span>PLEASE READ</span></div>
-      <div class="limits-copy"><h2>A scan needs<br><em class="script-highlight">real depth data.</em></h2><div><p>A regular photo or video contains color pixels. To turn it into metric 3D points, the scan must also provide depth values, camera calibration, and camera poses that show how the sensor moved. File formats and live access vary by camera maker.</p><p>The browser camera API can provide a video stream, but a connected USB camera is not automatically a depth sensor to the website. Live depth works only when a compatible camera runtime gives the page synchronized depth and tracking data. For a LiDAR or stereo scan, export a supported point cloud such as LAS or PLY.</p><p>The current route preview is animated over the map. Showing the route over the original scan footage also needs per-frame camera poses and calibration. A regular-camera trail starts at (0, 0, 0), uses the distances and directions entered, and has no measured height. This student project is not a mountain-navigation safety tool.</p></div></div>
+      <div class="limits-copy"><h2>A scan needs<br><em class="script-highlight">real depth data.</em></h2><div><p>Uploading a mountain, satellite, or area photograph builds a 2D coordinate grid directly on your image using the ground units you select (from 1 m up to 10 km). Because a single color photograph contains only 2D pixels—not depth values, camera calibration, or poses—elevation and real-world hazards are not inferred automatically from the image.</p><p>For true metric 3D terrain, export a supported LiDAR/stereo point cloud such as LAS or PLY, or use a compatible WebXR depth-sensing runtime. A connected USB camera stream alone provides video frames without automatic depth or tracking.</p><p>Route previews are animated over the map or image grid using connected cells and optional user-marked obstacles. This student project is an experimental route visualization tool, not a mountain-navigation safety system.</p></div></div>
     </section>
   </main>
 
   <footer><a class="wordmark" href="#top"><span class="wordmark-mark" aria-hidden="true">⌖</span><span>COORDINATE</span></a><span>LOCAL MAPS · STUDENT PROJECT</span><a href="https://github.com/shubhgupta81/coordinate-system">View source ↗</a></footer>
-  <script type="module" src="./app.js?v=tilt-soft-2"></script>
+  <script type="module" src="./app.js?v=image-grid-1"></script>
 </body>
 </html>

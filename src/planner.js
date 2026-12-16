@@ -5,7 +5,8 @@ export function validateScan(scan) {
   if (!scan || scan.schema !== SCAN_SCHEMA || scan.units !== 'm') throw new Error('Unsupported scan file. Expected Fieldnote scan v1 in meters.');
   if (scan.frame?.x !== 'right' || scan.frame?.y !== 'forward' || scan.frame?.z !== 'up') throw new Error('Scan coordinate frame must be X right, Y forward, Z up.');
   if (!Number.isInteger(scan.width) || !Number.isInteger(scan.height) || scan.width < 1 || scan.height < 1 || scan.width * scan.height > 250_000) throw new Error('Scan dimensions are invalid or too large.');
-  if (!Number.isFinite(scan.cellSize) || scan.cellSize < 0.05 || scan.cellSize > 10) throw new Error('Scan cell size must be between 0.05 m and 10 m.');
+  if (!Number.isFinite(scan.cellSize) || scan.cellSize < 0.01 || scan.cellSize > 10_000) throw new Error('Scan cell size must be between 0.01 m and 10,000 m.');
+  if (scan.cellSizeY !== undefined && (!Number.isFinite(scan.cellSizeY) || scan.cellSizeY < 0.01 || scan.cellSizeY > 10_000)) throw new Error('Scan vertical cell size must be between 0.01 m and 10,000 m.');
   if (!scan.origin || ![scan.origin.x, scan.origin.y, scan.origin.z].every(Number.isFinite)) throw new Error('Scan origin is missing or invalid.');
   if (!Array.isArray(scan.cells) || scan.cells.length === 0 || scan.cells.length > scan.width * scan.height) throw new Error('Scan must contain at least one valid mapped cell.');
   const seen = new Set();
@@ -22,12 +23,20 @@ export function validateScan(scan) {
 
 export function keyOf(x, y) { return `${x},${y}`; }
 
+export function cellDimensions(scan) {
+  return {
+    x: scan.cellSize,
+    y: scan.cellSizeY ?? scan.cellSize
+  };
+}
+
 export function coordinateForCell(scan, cell) {
   const data = scan.cellsByKey instanceof Map ? scan.cellsByKey.get(keyOf(cell.x, cell.y)) : scan.cells.find(item => item.x === cell.x && item.y === cell.y);
   if (!data) return null;
+  const step = cellDimensions(scan);
   return {
-    x: scan.origin.x + (cell.x + 0.5) * scan.cellSize,
-    y: scan.origin.y + (cell.y + 0.5) * scan.cellSize,
+    x: scan.origin.x + (cell.x + 0.5) * step.x,
+    y: scan.origin.y + (cell.y + 0.5) * step.y,
     z: scan.origin.z + data.z
   };
 }
@@ -40,14 +49,15 @@ export function cellForRelativeCoordinate(rawScan, originCell, point) {
     : scan.cells.find(cell => cell.x === x && cell.y === y);
   const origin = findCell(originCell.x, originCell.y);
   if (!origin?.observed) return null;
-  const x = origin.x + Math.round(point.x / scan.cellSize);
-  const y = origin.y + Math.round(point.y / scan.cellSize);
+  const step = cellDimensions(scan);
+  const x = origin.x + Math.round(point.x / step.x);
+  const y = origin.y + Math.round(point.y / step.y);
   const target = findCell(x, y);
   if (!target?.observed) return null;
   const targetCoordinate = coordinateForCell(scan, target);
   const originCoordinate = coordinateForCell(scan, origin);
   const measuredZ = targetCoordinate.z - originCoordinate.z;
-  const verticalTolerance = Math.max(0.3, scan.cellSize);
+  const verticalTolerance = Math.max(0.3, step.x, step.y);
   return Math.abs(measuredZ - point.z) <= verticalTolerance ? target : null;
 }
 
@@ -56,18 +66,21 @@ function routeNode(cellsByKey, x, y, allowUnconfirmed = false) {
   return cell?.observed && !cell.blocked && (allowUnconfirmed || cell.walkable) ? cell : null;
 }
 
+function horizontalDistance(scan, a, b) {
+  const step = cellDimensions(scan);
+  return Math.hypot((b.x - a.x) * step.x, (b.y - a.y) * step.y);
+}
+
 function edgeCost(scan, a, b) {
-  const horizontal = scan.cellSize * Math.hypot(b.x - a.x, b.y - a.y);
-  return Math.hypot(horizontal, b.z - a.z);
+  return Math.hypot(horizontalDistance(scan, a, b), b.z - a.z);
 }
 
 function heuristic(scan, a, b) {
-  const horizontal = scan.cellSize * Math.hypot(b.x - a.x, b.y - a.y);
-  return Math.hypot(horizontal, b.z - a.z);
+  return Math.hypot(horizontalDistance(scan, a, b), b.z - a.z);
 }
 
 function gradeAllowed(scan, a, b, maxSlopeDeg) {
-  const horizontal = scan.cellSize * Math.hypot(b.x - a.x, b.y - a.y);
+  const horizontal = horizontalDistance(scan, a, b);
   if (horizontal === 0) return false;
   return Math.atan2(Math.abs(b.z - a.z), horizontal) * 180 / Math.PI <= maxSlopeDeg;
 }

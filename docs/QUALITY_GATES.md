@@ -4,11 +4,11 @@ These rules apply before changes are published to GitHub Pages.
 
 ## Sensor and privacy rules
 
-- Never label a webcam stream, RGB photo/video, or imported point set as live depth.
+- Never label a webcam stream, RGB photo/video, or imported point set as live depth. Area photographs create a user-scaled 2D coordinate grid (`1 m` to `10 km`) with unmeasured height (`elevationAvailable: false`).
 - Ask for camera access only after the user taps **Start camera trail** or **Start depth scan**.
 - A regular-camera trail must use only distances and directions entered by the user. It can be saved after one checkpoint, including a one-cell partial map. Do not infer scale, elevation, position, or obstacles from pixels; label height unknown and explain that only the entered trail is represented.
 - Do not claim a generic USB sensor works as a depth camera unless the selected driver/runtime exposes calibrated depth and tracking data. Identify a target model and verify real input before adding a sensor-specific adapter.
-- Do not process photo or video color frames as metric depth. A depth-media importer needs depth values, calibration, units, timestamps, and poses, and must be verified against a real sample from a named sensor.
+- Do not process photo or video color frames as metric depth. A 2D image coordinate grid uses only the user-supplied area span (`1 m` to `10 km`); a depth-media importer needs depth values, calibration, units, timestamps, and poses, and must be verified against a real sample from a named sensor.
 - A depth section can be saved after the first valid point, without forcing a minimum area size. Ask whether the user wants to continue scanning or finish and process the map.
 - Process scan data on the device. Do not upload images, depth frames, or coordinates to a server.
 - Stop the AR session and release camera resources when the user ends a scan or leaves the scan screen.

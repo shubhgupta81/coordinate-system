@@ -7,7 +7,8 @@ A mobile- and desktop-friendly student project for opening a local map, making a
 - On a browser/runtime that exposes WebXR `immersive-ar` with the `depth-sensing` feature, the live scanner reads depth samples and camera poses on-device. A normal USB webcam stream does not provide these automatically. A laptop sensor may need its vendor driver/runtime or a local bridge; compatibility must be checked with the selected camera.
 - The regular-camera option opens a camera stream and lets the user enter walked distance and direction for trail sections. The trail starts at the first point and is 2D. The camera frames are visual checks only; they do not supply metric depth, height, obstacles, or automatic tracking.
 - Saved maps support this project's `fieldnote.scan.v1` JSON schema and point clouds in uncompressed LAS 1.0–1.4, ASCII/binary PLY, XYZ, CSV, and TXT. LAS point formats 0–10 are supported; LAZ compression is not. Files must be under 10 MB, have at most 100,000 points, and use meters.
-- Raw photos and ordinary color videos are not converted into 3D maps. A depth recording must include synchronized depth frames, camera intrinsics, depth units, and camera poses; those formats vary by sensor and need a tested, sensor-specific importer. Showing a route over the original video also requires per-frame calibration and poses.
+- **Image coordinate grid** (via **Option 04** or uploading a photo in **Option 01**): Accepts mountain, satellite, or area photographs (PNG, JPG, WebP, GIF, BMP, up to 25 MB), prompts for real-world X/Y area dimensions from **1 m up to 10 km**, and renders the coordinate grid directly over the uploaded image. Users can click cells on the image to set Start, Destination, or blocked obstacles, animate a route across the image, export `fieldnote.scan.v1` JSON, or download the annotated image as PNG.
+- Ordinary videos and raw sensor containers (`.mp4`, `.mov`, `.bag`, `.db3`) are not converted into 3D maps; a depth recording must include synchronized depth frames, camera intrinsics, depth units, and camera poses. Showing a route over original video also requires per-frame calibration and poses.
 
 ## Coordinates and route preview
 
@@ -25,7 +26,10 @@ node --check app.js
 node --check src/scanner.js
 node --check src/planner.js
 node --check src/point-cloud.js
+node --check src/image-grid.js
+node --check src/phone-scan.js
 node --check src/route-worker.js
+node --check src/hero-effects.js
 ```
 
 See [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md) for the build prompt and [docs/SCAN_FORMAT.md](docs/SCAN_FORMAT.md) for map formats.
